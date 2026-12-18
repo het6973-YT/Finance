@@ -1,24 +1,24 @@
 {
-  "schema_version": "1.0",
-  "updated_at": "2026-12-18T12:14:50+08:00",
+  "schema_version": "1.1",
+  "updated_at": "2026-12-18T16:22:11+08:00",
   "meta": {
     "t10y2y_inverted_within_180d": false,
     "stale_count": 0,
-    "total_indicators": 18
+    "total_indicators": 20
   },
   "views": {
     "combined": {
-      "score": 65,
-      "raw_score": 65,
+      "score": 62,
+      "raw_score": 62,
       "capped": false,
-      "weather_code": "partly_cloudy",
-      "label": "多雲時晴",
+      "weather_code": "cloudy",
+      "label": "陰天悶熱",
       "dimensions": {
         "cycle": 72,
         "inflation": 52,
         "liquidity": 68,
         "labor": 70,
-        "sentiment": 59
+        "sentiment": 42
       }
     },
     "us": {
@@ -36,17 +36,17 @@
       }
     },
     "tw": {
-      "score": 67,
-      "raw_score": 67,
+      "score": 60,
+      "raw_score": 60,
       "capped": false,
-      "weather_code": "partly_cloudy",
-      "label": "多雲時晴",
+      "weather_code": "cloudy",
+      "label": "陰天悶熱",
       "dimensions": {
         "cycle": 71,
         "inflation": 52,
         "liquidity": 62,
         "labor": 90,
-        "sentiment": 59
+        "sentiment": 12
       }
     }
   },
@@ -91,7 +91,7 @@
       "score": 52,
       "level": 3,
       "weather": "cloudy",
-      "source": "NDC:BusinessIndicator",
+      "source": "TW_MANUAL:NDC",
       "stale": false
     },
     {
@@ -105,7 +105,7 @@
       "score": 90,
       "level": 5,
       "weather": "sunny",
-      "source": "DGBAS:GDP_YoY",
+      "source": "TW_MANUAL:DGBAS",
       "stale": false
     },
     {
@@ -161,7 +161,7 @@
       "score": 52,
       "level": 3,
       "weather": "cloudy",
-      "source": "DGBAS:CPI_YoY",
+      "source": "TW_MANUAL:DGBAS",
       "stale": false
     },
     {
@@ -203,7 +203,7 @@
       "score": 52,
       "level": 3,
       "weather": "cloudy",
-      "source": "CBC:M1B_M2_Spread",
+      "source": "TW_MANUAL:CBC",
       "stale": false
     },
     {
@@ -217,7 +217,7 @@
       "score": 72,
       "level": 4,
       "weather": "partly_cloudy",
-      "source": "CBC:DiscountRate",
+      "source": "TW_MANUAL:CBC",
       "stale": false
     },
     {
@@ -259,7 +259,7 @@
       "score": 90,
       "level": 5,
       "weather": "sunny",
-      "source": "MOEA:ExportOrders",
+      "source": "TW_MANUAL:MOEA",
       "stale": false
     },
     {
@@ -302,6 +302,34 @@
       "level": 3,
       "weather": "cloudy",
       "source": "FRED:DTWEXBGS",
+      "stale": false
+    },
+    {
+      "id": "tw_taiex_ma125",
+      "region": "TW",
+      "dimension": "sentiment",
+      "value": -13.29,
+      "prev_value": -13.79,
+      "unit": "%",
+      "period": "2026-12-18",
+      "score": 12,
+      "level": 1,
+      "weather": "storm",
+      "source": "YAHOO:^TWII",
+      "stale": false
+    },
+    {
+      "id": "tw_margin_mom",
+      "region": "TW",
+      "dimension": "sentiment",
+      "value": -16.55,
+      "prev_value": -19.99,
+      "unit": "%",
+      "period": "2026-12-17",
+      "score": 12,
+      "level": 1,
+      "weather": "storm",
+      "source": "TWSE:MI_MARGN",
       "stale": false
     }
   ]
