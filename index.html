@@ -590,8 +590,23 @@
       { id: 'cycle', name: '綜合景氣', sub: '天象儀', icon: '🌤️' },
       { id: 'inflation', name: '通膨與物價', sub: '實境溫度計', icon: '🌡️' },
       { id: 'liquidity', name: '利率與資金', sub: '實體氣壓表', icon: '🧭' },
-      { id: 'labor', name: '濕度與能見度', sub: '水滴濕度計', icon: '💧' },
-      { id: 'sentiment', name: '市場情緒', sub: '貪婪恐慌儀', icon: '🎭' }
+      { id: 'labor', name: '能見度與動能', sub: '氣象能見度窗', icon: '🏔️' },
+      { id: 'sentiment', name: '市場情緒', sub: '恐慌貪婪儀', icon: '🎭' }
+    ];
+
+    const LEVEL_META = {
+      5: { code: 'sunny', label: '晴朗', icon: '☀️', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' },
+      4: { code: 'partly_cloudy', label: '多雲', icon: '⛅', cls: 'bg-slate-400/20 text-slate-200 border-slate-400/30' },
+      3: { code: 'cloudy', label: '陰天', icon: '🌥️', cls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30' },
+      2: { code: 'rain', label: '陣雨', icon: '🌧️', cls: 'bg-amber-500/20 text-amber-300 border-amber-400/30' },
+      1: { code: 'storm', label: '雷雨', icon: '⛈️', cls: 'bg-rose-500/25 text-rose-300 border-rose-400/30' }
+    };
+
+    const APP_ICON_STYLES = [
+      { id: 'classic_seal', name: '經典氣象官徽', desc: '藍白經典・圓形徽章' },
+      { id: 'obsidian_gold', name: '暗夜黑金氣象台', desc: 'OLED 尊榮・黑金雷電' },
+      { id: 'deep_radar', name: '深海雷達氣象台', desc: '科技深藍・雷達同心圓' },
+      { id: 'minimal_modern', name: '極簡現代氣象台', desc: '俐落無外框・大圖騰' }
     ];
 
     const LEVEL_META = {
@@ -893,7 +908,7 @@
       searchQuery: '',
       customSubTab: 'tiers',
       selectedRuleIndicatorId: 'tw_cpi',
-      selectedAppIcon: 'barometer',
+      selectedAppIcon: 'classic_seal',
       twHelperOpen: false,
       radarOpen: false,
       isSimulated: false,
@@ -908,7 +923,7 @@
     };
 
     // =========================================================================
-    // 4. iPhone 桌面圖示 Canvas 繪製引擎（4 款 512x512 向量圖示）
+    // 4. iPhone 桌面圖示 Canvas 繪製引擎（4 款氣象台徽章：雲＋太陽＋閃電＋經濟氣象台＋- YT -）
     // =========================================================================
     function renderAppIconCanvas(styleId, size = 512) {
       const canvas = document.createElement('canvas');
@@ -918,234 +933,222 @@
       const s = size / 512;
       ctx.scale(s, s);
 
-      // 純黑底
-      ctx.fillStyle = '#000000';
+      const themes = {
+        classic_seal: {
+          bg: '#ffffff',
+          ringOuter: '#0c4a9e',
+          ringInner: 'rgba(12, 74, 158, 0.16)',
+          sun: '#ef4444',
+          sunRay: '#ef4444',
+          peak: '#10b981',
+          wave: '#38bdf8',
+          cloudMain: '#1d4ed8',
+          cloudFill: '#ffffff',
+          bolt: '#f59e0b',
+          title: '#0c4a9e',
+          yt: '#0c4a9e',
+          hasSealRing: true,
+          hasRadar: false
+        },
+        obsidian_gold: {
+          bg: '#000000',
+          ringOuter: '#eab308',
+          ringInner: 'rgba(56, 189, 248, 0.25)',
+          sun: '#fb923c',
+          sunRay: '#fbbf24',
+          peak: '#10b981',
+          wave: '#38bdf8',
+          cloudMain: '#38bdf8',
+          cloudFill: '#0b0e14',
+          bolt: '#facc15',
+          title: '#ffffff',
+          yt: '#fbbf24',
+          hasSealRing: true,
+          hasRadar: false
+        },
+        deep_radar: {
+          bg: '#071428',
+          ringOuter: '#38bdf8',
+          ringInner: 'rgba(56, 189, 248, 0.22)',
+          sun: '#f97316',
+          sunRay: '#fb923c',
+          peak: '#2dd4bf',
+          wave: '#0ea5e9',
+          cloudMain: '#7dd3fc',
+          cloudFill: '#0c213e',
+          bolt: '#fde047',
+          title: '#f0f9ff',
+          yt: '#38bdf8',
+          hasSealRing: true,
+          hasRadar: true
+        },
+        minimal_modern: {
+          bg: '#0c1018',
+          ringOuter: 'transparent',
+          ringInner: 'transparent',
+          sun: '#f43f5e',
+          sunRay: '#fb7185',
+          peak: '#10b981',
+          wave: '#38bdf8',
+          cloudMain: '#e2e8f0',
+          cloudFill: '#1e293b',
+          bolt: '#facc15',
+          title: '#ffffff',
+          yt: '#94a3b8',
+          hasSealRing: false,
+          hasRadar: false
+        }
+      };
+
+      const t = themes[styleId] || themes.classic_seal;
+
+      // 背景
+      ctx.fillStyle = t.bg;
       ctx.fillRect(0, 0, 512, 512);
 
-      if (styleId === 'barometer') {
-        // 1. 黑金氣壓儀 (Obsidian Barometer)
-        const bg = ctx.createRadialGradient(256, 200, 30, 256, 256, 300);
-        bg.addColorStop(0, 'rgba(245, 189, 86, 0.16)');
-        bg.addColorStop(0.55, 'rgba(20, 18, 14, 0.95)');
-        bg.addColorStop(1, '#000000');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, 512, 512);
-
-        // 外環香檳金
-        const ringGrad = ctx.createLinearGradient(80, 80, 432, 432);
-        ringGrad.addColorStop(0, '#fde68a');
-        ringGrad.addColorStop(0.5, '#d97706');
-        ringGrad.addColorStop(1, '#fef08a');
-        ctx.strokeStyle = ringGrad;
-        ctx.lineWidth = 14;
-        ctx.beginPath();
-        ctx.arc(256, 256, 178, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 刻度線
-        for (let i = 0; i <= 24; i++) {
-          const deg = 150 + (i / 24) * 240;
-          const rad = (deg * Math.PI) / 180;
-          const isMajor = i % 4 === 0;
-          const r1 = isMajor ? 142 : 152;
-          const r2 = 164;
-          ctx.strokeStyle = isMajor ? '#fcd34d' : 'rgba(253, 224, 71, 0.35)';
-          ctx.lineWidth = isMajor ? 5 : 2.5;
+      // 深海雷達背景同心圓
+      if (t.hasRadar) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2.5;
+        [90, 145, 200].forEach(r => {
           ctx.beginPath();
-          ctx.moveTo(256 + Math.cos(rad) * r1, 256 + Math.sin(rad) * r1);
-          ctx.lineTo(256 + Math.cos(rad) * r2, 256 + Math.sin(rad) * r2);
-          ctx.stroke();
-        }
-
-        // 指針（指向偏右上健康區）
-        ctx.save();
-        ctx.translate(256, 256);
-        ctx.rotate((-32 * Math.PI) / 180);
-        ctx.shadowColor = 'rgba(244, 63, 94, 0.8)';
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = '#f43f5e';
-        ctx.beginPath();
-        ctx.moveTo(-10, 26);
-        ctx.lineTo(0, -135);
-        ctx.lineTo(10, 26);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
-        // 中心軸
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(256, 256, 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#0b0d12';
-        ctx.beginPath();
-        ctx.arc(256, 256, 9, 0, Math.PI * 2);
-        ctx.fill();
-
-        // YT 徽章
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
-        ctx.font = '700 32px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('YT', 256, 378);
-      } else if (styleId === 'thermometer') {
-        // 2. 霓虹溫度計 (Neon Thermometer)
-        const aura = ctx.createRadialGradient(256, 280, 20, 256, 256, 260);
-        aura.addColorStop(0, 'rgba(244, 63, 94, 0.24)');
-        aura.addColorStop(0.55, 'rgba(14, 165, 233, 0.12)');
-        aura.addColorStop(1, '#000000');
-        ctx.fillStyle = aura;
-        ctx.fillRect(0, 0, 512, 512);
-
-        // 背景金融折線
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(64, 340);
-        ctx.lineTo(140, 290);
-        ctx.lineTo(195, 315);
-        ctx.lineTo(315, 210);
-        ctx.lineTo(380, 240);
-        ctx.lineTo(448, 150);
-        ctx.stroke();
-
-        // 玻璃外管
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.roundRect(218, 76, 76, 260, 38);
-        ctx.fill();
-        ctx.stroke();
-
-        // 底部球體外框
-        ctx.beginPath();
-        ctx.arc(256, 368, 66, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // 紅橙水銀柱與球心
-        const mercGrad = ctx.createLinearGradient(256, 150, 256, 420);
-        mercGrad.addColorStop(0, '#fbbf24');
-        mercGrad.addColorStop(0.5, '#f97316');
-        mercGrad.addColorStop(1, '#ef4444');
-        ctx.shadowColor = 'rgba(239, 68, 68, 0.75)';
-        ctx.shadowBlur = 24;
-        ctx.fillStyle = mercGrad;
-        ctx.beginPath();
-        ctx.roundRect(236, 158, 40, 200, 20);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(256, 368, 48, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        // 右側刻度
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.lineWidth = 5;
-        for (let i = 0; i < 6; i++) {
-          const y = 122 + i * 34;
-          ctx.beginPath();
-          ctx.moveTo(312, y);
-          ctx.lineTo(i % 2 === 0 ? 346 : 332, y);
-          ctx.stroke();
-        }
-      } else if (styleId === 'watchdial') {
-        // 3. 極簡天象盤 (Apple Watch Dial)
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0, 0, 512, 512);
-
-        const arcs = [
-          { r: 196, color: '#38bdf8', start: -0.75 * Math.PI, end: 0.45 * Math.PI, w: 22 },
-          { r: 158, color: '#10b981', start: -0.55 * Math.PI, end: 0.85 * Math.PI, w: 22 },
-          { r: 120, color: '#f59e0b', start: -0.95 * Math.PI, end: 0.25 * Math.PI, w: 22 }
-        ];
-        arcs.forEach(a => {
-          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-          ctx.lineWidth = a.w;
-          ctx.beginPath();
-          ctx.arc(256, 256, a.r, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.strokeStyle = a.color;
-          ctx.lineCap = 'round';
-          ctx.shadowColor = a.color;
-          ctx.shadowBlur = 16;
-          ctx.beginPath();
-          ctx.arc(256, 256, a.r, a.start, a.end);
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        });
-
-        // 中心太陽 + 雲朵
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(278, 232, 30, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(224, 274, 28, 0, Math.PI * 2);
-        ctx.arc(258, 260, 34, 0, Math.PI * 2);
-        ctx.arc(290, 276, 24, 0, Math.PI * 2);
-        ctx.fillRect(224, 274, 66, 28);
-        ctx.fill();
-      } else {
-        // 4. 情緒雷達 (Sentiment Pulse)
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0, 0, 512, 512);
-
-        // 雷達同心圓
-        [75, 130, 185].forEach(r => {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(256, 288, r, Math.PI, 0);
+          ctx.arc(256, 256, r, 0, Math.PI * 2);
           ctx.stroke();
         });
-
-        // 三色半圓弧：紅(恐慌) -> 綠(平穩) -> 金(貪婪)
-        const segs = [
-          { s: Math.PI, e: Math.PI * 1.33, c: '#ef4444' },
-          { s: Math.PI * 1.34, e: Math.PI * 1.66, c: '#10b981' },
-          { s: Math.PI * 1.67, e: Math.PI * 2.0, c: '#f59e0b' }
-        ];
-        segs.forEach(sg => {
-          ctx.strokeStyle = sg.c;
-          ctx.lineWidth = 34;
-          ctx.lineCap = 'butt';
-          ctx.shadowColor = sg.c;
-          ctx.shadowBlur = 18;
-          ctx.beginPath();
-          ctx.arc(256, 288, 165, sg.s, sg.e);
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        });
-
-        // 指針（指向平穩綠區）
-        ctx.save();
-        ctx.translate(256, 288);
-        ctx.rotate((8 * Math.PI) / 180);
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(-11, 18);
-        ctx.lineTo(0, -142);
-        ctx.lineTo(11, 18);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(256, 288, 24, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.font = '700 30px "Noto Sans TC", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('經濟氣象台', 256, 396);
       }
+
+      // 圓形氣象官徽外環
+      if (t.hasSealRing) {
+        ctx.strokeStyle = t.ringOuter;
+        ctx.lineWidth = 20;
+        ctx.beginPath();
+        ctx.arc(256, 256, 224, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = t.ringInner;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(256, 256, 206, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 左右裝飾圓點
+        ctx.fillStyle = t.ringOuter;
+        [180, 0].forEach(deg => {
+          const rad = (deg * Math.PI) / 180;
+          ctx.beginPath();
+          ctx.arc(256 + Math.cos(rad) * 224, 256 + Math.sin(rad) * 224, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 圖騰縮放（極簡無外框模式放大中央圖騰）
+      ctx.save();
+      if (!t.hasSealRing) {
+        ctx.translate(256, 215);
+        ctx.scale(1.18, 1.18);
+        ctx.translate(-256, -215);
+      }
+
+      // 1. 旭日太陽＋弧形光芒圓點（中偏右上方）
+      const sunX = 286, sunY = 176;
+      ctx.fillStyle = t.sun;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 34, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+
+      // 太陽上方弧形光芒與圓點（致敬 WCDR 氣象中心徽章）
+      ctx.strokeStyle = t.sunRay;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 50, -Math.PI * 0.88, -Math.PI * 0.62);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 50, -Math.PI * 0.42, -Math.PI * 0.16);
+      ctx.stroke();
+
+      ctx.fillStyle = t.sunRay;
+      [-0.52 * Math.PI, -0.08 * Math.PI].forEach(a => {
+        ctx.beginPath();
+        ctx.arc(sunX + Math.cos(a) * 50, sunY + Math.sin(a) * 50, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 2. 左側翡翠山峰與海浪線（氣象地理意象）
+      ctx.strokeStyle = t.peak;
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(126, 224);
+      ctx.lineTo(176, 146);
+      ctx.lineTo(212, 198);
+      ctx.stroke();
+
+      ctx.strokeStyle = t.wave;
+      ctx.lineWidth = 6.5;
+      [234, 250].forEach(wy => {
+        ctx.beginPath();
+        ctx.moveTo(116, wy);
+        ctx.quadraticCurveTo(134, wy - 9, 152, wy);
+        ctx.quadraticCurveTo(170, wy + 9, 188, wy);
+        ctx.quadraticCurveTo(206, wy - 9, 224, wy);
+        ctx.stroke();
+      });
+
+      // 3. 層疊雲朵（厚實流暢線條）
+      ctx.fillStyle = t.cloudFill;
+      ctx.strokeStyle = t.cloudMain;
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(192, 232);
+      ctx.bezierCurveTo(192, 186, 252, 174, 282, 202);
+      ctx.bezierCurveTo(306, 174, 368, 182, 376, 226);
+      ctx.bezierCurveTo(400, 228, 404, 254, 378, 254);
+      ctx.lineTo(286, 254);
+      ctx.fill();
+      ctx.stroke();
+
+      // 雲層內部層次弧線
+      ctx.beginPath();
+      ctx.moveTo(276, 218);
+      ctx.quadraticCurveTo(318, 214, 336, 242);
+      ctx.stroke();
+
+      // 4. 中央打雷閃電（琥珀金／霓虹黃）
+      ctx.save();
+      ctx.fillStyle = t.bolt;
+      if (styleId !== 'classic_seal') {
+        ctx.shadowColor = t.bolt;
+        ctx.shadowBlur = 16;
+      }
+      ctx.beginPath();
+      ctx.moveTo(260, 222);
+      ctx.lineTo(240, 260);
+      ctx.lineTo(255, 260);
+      ctx.lineTo(246, 294);
+      ctx.lineTo(276, 250);
+      ctx.lineTo(260, 250);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+
+      // 5. 中文標題「經濟氣象台」
+      ctx.fillStyle = t.title;
+      ctx.font = '800 58px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('經濟氣象台', 256, 354);
+
+      // 6. 最下方「- YT -」
+      ctx.fillStyle = t.yt;
+      ctx.font = '700 32px "JetBrains Mono", monospace';
+      ctx.fillText('- YT -', 256, 412);
 
       return canvas;
     }
@@ -1223,8 +1226,39 @@
     }
 
     // =========================================================================
-    // 5. 六大正方形實體儀表 SVG 生成器（大尺寸、即時反應區域數值）
+    // 5. 六大正方形實體儀表 SVG 生成器（精確極座標數學＋CNN 恐慌貪婪＋能見度觀測窗）
     // =========================================================================
+    function polarToCartesian(cx, cy, r, angleDeg) {
+      const angleRad = ((angleDeg - 90) * Math.PI) / 180;
+      return {
+        x: cx + r * Math.cos(angleRad),
+        y: cy + r * Math.sin(angleRad)
+      };
+    }
+
+    function describeArc(cx, cy, r, startAngle, endAngle) {
+      const start = polarToCartesian(cx, cy, r, startAngle);
+      const end = polarToCartesian(cx, cy, r, endAngle);
+      const largeArcFlag = Math.abs(endAngle - startAngle) <= 180 ? '0' : '1';
+      const sweepFlag = endAngle >= startAngle ? '1' : '0';
+      return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArcFlag} ${sweepFlag} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+    }
+
+    function describeWedge(cx, cy, rIn, rOut, startAngle, endAngle) {
+      const p1 = polarToCartesian(cx, cy, rOut, startAngle);
+      const p2 = polarToCartesian(cx, cy, rOut, endAngle);
+      const p3 = polarToCartesian(cx, cy, rIn, endAngle);
+      const p4 = polarToCartesian(cx, cy, rIn, startAngle);
+      const largeArc = Math.abs(endAngle - startAngle) <= 180 ? '0' : '1';
+      return [
+        `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+        `A ${rOut} ${rOut} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+        `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+        `A ${rIn} ${rIn} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+        'Z'
+      ].join(' ');
+    }
+
     function buildSkyOrbSvg(score, weatherCode) {
       const r = 46;
       const circ = 2 * Math.PI * r;
@@ -1312,32 +1346,188 @@
     }
 
     function buildBarometerSvg(liquidityScore) {
-      // 分數越低代表資金壓力越高（指針越往右紅區）；高分在綠區
-      const pressureRatio = 1 - Math.max(0, Math.min(100, liquidityScore)) / 100;
-      // 240° 壓力表：-120° (寬鬆) 到 +120° (極度緊縮)
-      const angle = -110 + pressureRatio * 220;
-      const needleColor = liquidityScore >= 72 ? '#10b981' : liquidityScore >= 52 ? '#f59e0b' : '#f43f5e';
+      // 數學精確 250° 氣壓表：-125° (寬鬆) ~ +125° (高壓)，統一圓心 (100, 105)、半徑 r = 72
+      const cx = 100, cy = 105, r = 72;
+      const segments = [
+        { start: -125, end: -65, color: '#38bdf8' }, // 寬鬆
+        { start: -59,  end: 5,   color: '#10b981' }, // 中性
+        { start: 11,   end: 68,  color: '#f59e0b' }, // 緊縮
+        { start: 74,   end: 125, color: '#ef4444' }  // 高壓
+      ];
+
+      // 內圈細刻度線
+      let ticks = '';
+      for (let a = -125; a <= 125; a += 12.5) {
+        const isMajor = Math.abs(a % 25) < 0.1;
+        const p1 = polarToCartesian(cx, cy, isMajor ? 53 : 56, a);
+        const p2 = polarToCartesian(cx, cy, 61, a);
+        ticks += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(255,255,255,${isMajor ? 0.35 : 0.15})" stroke-width="${isMajor ? 1.8 : 1.1}"/>`;
+      }
+
+      // 分數越低代表資金壓力越高（指針指向右紅區）；高分指向中性綠區
+      const clamped = Math.max(0, Math.min(100, Number(liquidityScore)));
+      const needleAngle = -50 + ((100 - clamped) / 100) * 165; // 100分 -> -50°(綠), 50分 -> +32°(橘), 0分 -> +115°(紅)
+      const needleColor = clamped >= 72 ? '#10b981' : clamped >= 52 ? '#f59e0b' : '#ef4444';
 
       return `
-        <svg viewBox="0 0 120 120" class="w-full h-full max-w-[116px] max-h-[116px]">
-          <!-- 外圈錶盤 -->
-          <circle cx="60" cy="62" r="48" fill="#080a0f" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-          <!-- 彩色壓力弧（寬鬆藍 -> 適中綠 -> 偏緊橘 -> 高壓紅） -->
-          <path d="M 22 84 A 43 43 0 0 1 36 27" fill="none" stroke="#38bdf8" stroke-width="6.5" stroke-linecap="round"/>
-          <path d="M 40 24 A 43 43 0 0 1 80 24" fill="none" stroke="#10b981" stroke-width="6.5" stroke-linecap="round"/>
-          <path d="M 84 27 A 43 43 0 0 1 98 54" fill="none" stroke="#f59e0b" stroke-width="6.5" stroke-linecap="round"/>
-          <path d="M 99 58 A 43 43 0 0 1 98 84" fill="none" stroke="#ef4444" stroke-width="6.5" stroke-linecap="round"/>
-          <!-- 刻度標籤 -->
-          <text x="27" y="96" fill="#38bdf8" font-size="8" font-weight="700" text-anchor="middle">寬鬆</text>
-          <text x="60" y="34" fill="#34d399" font-size="8" font-weight="700" text-anchor="middle">中性</text>
-          <text x="93" y="96" fill="#f87171" font-size="8" font-weight="700" text-anchor="middle">高壓</text>
-          <!-- 動態旋轉指針 -->
-          <g transform="translate(60, 62) rotate(${angle.toFixed(1)})">
-            <polygon points="-3.2,10 0,-36 3.2,10" fill="${needleColor}"/>
+        <svg viewBox="0 0 200 185" class="w-full h-full max-w-[138px] max-h-[128px]">
+          <circle cx="${cx}" cy="${cy}" r="82" fill="#07090d" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+          ${segments.map(seg => `
+            <path d="${describeArc(cx, cy, r, seg.start, seg.end)}" fill="none" stroke="${seg.color}" stroke-width="11" stroke-linecap="butt"/>
+          `).join('')}
+          ${ticks}
+          <!-- 不重疊刻度標籤 -->
+          <text x="34" y="160" fill="#38bdf8" font-size="13" font-weight="700" text-anchor="middle">寬鬆</text>
+          <text x="100" y="54" fill="#34d399" font-size="13" font-weight="700" text-anchor="middle">中性</text>
+          <text x="166" y="160" fill="#f87171" font-size="13" font-weight="700" text-anchor="middle">高壓</text>
+          <!-- 銳利動態指針 -->
+          <g transform="translate(${cx}, ${cy}) rotate(${needleAngle.toFixed(1)})">
+            <polygon points="-4.5,14 0,-56 4.5,14" fill="${needleColor}"/>
           </g>
-          <circle cx="60" cy="62" r="6.5" fill="#e2e8f0"/>
-          <circle cx="60" cy="62" r="2.8" fill="#000000"/>
-          <text x="60" y="102" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle">${liquidityScore}pt</text>
+          <circle cx="${cx}" cy="${cy}" r="10" fill="#e2e8f0"/>
+          <circle cx="${cx}" cy="${cy}" r="4.5" fill="#000000"/>
+          <text x="${cx}" y="168" fill="#f8fafc" font-size="17" font-family="JetBrains Mono, monospace" font-weight="800" text-anchor="middle">${clamped}pt</text>
+        </svg>
+      `;
+    }
+
+    function buildVisibilityScopeSvg(laborScore) {
+      // 氣象能見度觀測窗：高分 = 訂單強勁/晴朗遠景(10km+)；中分 = 輕微薄霧；低分 = 濃霧遮蔽
+      const sc = Math.max(0, Math.min(100, Math.round(laborScore)));
+      const visKm = (2.0 + (sc / 100) * 10.0).toFixed(1);
+      const isClear = sc >= 75;
+      const isMist = sc >= 50 && sc < 75;
+      const badgeText = isClear ? `能見度極佳 · ${visKm}km` : isMist ? `輕微薄霧 · ${visKm}km` : `濃霧警示 · ${visKm}km`;
+      const badgeColor = isClear ? '#34d399' : isMist ? '#fbbf24' : '#f87171';
+      const skyTop = isClear ? '#0c4a6e' : isMist ? '#1e293b' : '#27272a';
+      const skyBot = isClear ? '#0d9488' : isMist ? '#475569' : '#52525b';
+      const clipId = 'visClip_' + Math.random().toString(36).slice(2, 7);
+
+      return `
+        <svg viewBox="0 0 180 156" class="w-full h-full max-w-[136px] max-h-[124px]">
+          <defs>
+            <linearGradient id="${clipId}_sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${skyTop}"/>
+              <stop offset="100%" stop-color="${skyBot}"/>
+            </linearGradient>
+            <clipPath id="${clipId}">
+              <rect x="14" y="8" width="152" height="106" rx="22"/>
+            </clipPath>
+          </defs>
+
+          <!-- 觀測窗外框 -->
+          <rect x="14" y="8" width="152" height="106" rx="22" fill="url(#${clipId}_sky)" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+
+          <g clip-path="url(#${clipId})">
+            <!-- 太陽與光芒 -->
+            <circle cx="132" cy="36" r="${isClear ? 16 : 12}" fill="${isClear ? '#fde047' : '#cbd5e1'}" opacity="${isClear ? 0.95 : 0.45}"/>
+            ${isClear ? `
+              <g stroke="#fde047" stroke-width="2" stroke-linecap="round" opacity="0.7">
+                <line x1="132" y1="12" x2="132" y2="17"/><line x1="108" y1="36" x2="113" y2="36"/>
+                <line x1="115" y1="19" x2="119" y2="23"/><line x1="149" y1="19" x2="145" y2="23"/>
+              </g>
+            ` : ''}
+
+            <!-- 遠山與近山雙峰 -->
+            <polygon points="10,114 62,48 112,114" fill="${isClear ? '#0f766e' : '#334155'}" opacity="0.9"/>
+            <polygon points="68,114 118,56 172,114" fill="${isClear ? '#115e59' : '#1e293b'}"/>
+            <polygon points="10,114 48,74 96,114" fill="#0f172a" opacity="0.85"/>
+
+            <!-- 地平線與測距虛線 -->
+            <line x1="14" y1="98" x2="166" y2="98" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="4,3"/>
+
+            <!-- 動態霧氣層 -->
+            ${isMist ? `
+              <rect x="10" y="76" width="160" height="22" rx="10" fill="#cbd5e1" opacity="0.32"/>
+              <rect x="24" y="88" width="140" height="18" rx="9" fill="#e2e8f0" opacity="0.28"/>
+            ` : ''}
+            ${!isClear && !isMist ? `
+              <rect x="8" y="46" width="164" height="32" rx="14" fill="#94a3b8" opacity="0.58"/>
+              <rect x="8" y="68" width="164" height="46" rx="12" fill="#cbd5e1" opacity="0.72"/>
+              <line x1="34" y1="62" x2="146" y2="62" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+              <line x1="48" y1="80" x2="132" y2="80" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+            ` : ''}
+          </g>
+
+          <!-- 能見度狀態標籤 -->
+          <rect x="18" y="122" width="144" height="24" rx="12" fill="#10131a" stroke="${badgeColor}" stroke-opacity="0.45" stroke-width="1.2"/>
+          <text x="90" y="138" fill="${badgeColor}" font-size="11" font-family="JetBrains Mono, Noto Sans TC, sans-serif" font-weight="800" text-anchor="middle">${badgeText}</text>
+        </svg>
+      `;
+    }
+
+    function computeSentimentMood(vix, hyOas, dxyDev) {
+      // 計算 CNN 風格 0 (極度恐慌) ~ 100 (極度貪婪) 情緒指數
+      let vixPos = 50;
+      if (vix >= 16) vixPos = Math.max(4, 50 - ((vix - 16) / 20) * 46);
+      else vixPos = Math.min(96, 50 + ((16 - vix) / 6) * 44);
+
+      let hyPos = 50;
+      if (hyOas >= 3.5) hyPos = Math.max(4, 50 - ((hyOas - 3.5) / 3.5) * 46);
+      else hyPos = Math.min(96, 50 + ((3.5 - hyOas) / 1.5) * 44);
+
+      const dxyPenalty = dxyDev > 4 ? (dxyDev - 4) * 3 : 0;
+      const pos = Math.max(4, Math.min(96, Math.round(vixPos * 0.55 + hyPos * 0.45 - dxyPenalty)));
+
+      if (pos < 25) return { pos, segIdx: 0, label: '極度恐慌', color: '#f87171', fill: 'rgba(239,68,68,0.30)' };
+      if (pos < 45) return { pos, segIdx: 1, label: '恐慌', color: '#fb923c', fill: 'rgba(249,115,22,0.30)' };
+      if (pos <= 55) return { pos, segIdx: 2, label: '中立', color: '#cbd5e1', fill: 'rgba(148,163,184,0.30)' };
+      if (pos <= 75) return { pos, segIdx: 3, label: '貪婪', color: '#34d399', fill: 'rgba(16,185,129,0.30)' };
+      return { pos, segIdx: 4, label: '極度貪婪', color: '#4ade80', fill: 'rgba(34,197,94,0.32)' };
+    }
+
+    function buildSentimentMeterSvg(mood) {
+      // CNN Business Fear & Greed Index 五段扇形半圓儀表（僅亮起當前所在區段）
+      const cx = 100, cy = 108, rIn = 46, rOut = 84;
+      const wedges = [
+        { s: -90, e: -45, label: '極度恐慌', fill: 'rgba(239,68,68,0.30)', stroke: '#f87171' },
+        { s: -43, e: -11, label: '恐慌',     fill: 'rgba(249,115,22,0.30)', stroke: '#fb923c' },
+        { s: -9,  e: 9,   label: '中立',     fill: 'rgba(148,163,184,0.30)', stroke: '#cbd5e1' },
+        { s: 11,  e: 43,  label: '貪婪',     fill: 'rgba(16,185,129,0.30)', stroke: '#34d399' },
+        { s: 45,  e: 90,  label: '極度貪婪', fill: 'rgba(34,197,94,0.32)', stroke: '#4ade80' }
+      ];
+
+      const wedgeSvg = wedges.map((w, idx) => {
+        const active = idx === mood.segIdx;
+        const midAngle = (w.s + w.e) / 2;
+        const lblPt = polarToCartesian(cx, cy, (rIn + rOut) / 2, midAngle);
+        return `
+          <path d="${describeWedge(cx, cy, rIn, rOut, w.s, w.e)}"
+            fill="${active ? w.fill : '#141923'}"
+            stroke="${active ? w.stroke : '#263042'}"
+            stroke-width="${active ? 2 : 1}"/>
+          <text x="${lblPt.x.toFixed(1)}" y="${lblPt.y.toFixed(1)}"
+            transform="rotate(${midAngle.toFixed(1)}, ${lblPt.x.toFixed(1)}, ${lblPt.y.toFixed(1)})"
+            fill="${active ? '#ffffff' : '#64748b'}"
+            font-size="${w.label.length > 2 ? 8.2 : 9.2}"
+            font-weight="${active ? 800 : 600}"
+            text-anchor="middle" dominant-baseline="middle">${w.label}</text>
+        `;
+      }).join('');
+
+      // 內圈虛線刻度與 0 / 25 / 50 / 75 / 100
+      const scaleTicks = [
+        { v: '0', a: -86 }, { v: '25', a: -45 }, { v: '50', a: 0 }, { v: '75', a: 45 }, { v: '100', a: 86 }
+      ].map(t => {
+        const pt = polarToCartesian(cx, cy, 34, t.a);
+        return `<text x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" fill="#64748b" font-size="8" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle" dominant-baseline="middle">${t.v}</text>`;
+      }).join('');
+
+      const needleAngle = -90 + (mood.pos / 100) * 180;
+
+      return `
+        <svg viewBox="0 0 200 144" class="w-full h-full max-w-[144px] max-h-[124px]">
+          ${wedgeSvg}
+          <!-- 內圈點狀弧線 -->
+          <path d="${describeArc(cx, cy, 41, -88, 88)}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-dasharray="1.5 6"/>
+          ${scaleTicks}
+          <!-- 銳利白色指針 -->
+          <g transform="translate(${cx}, ${cy}) rotate(${needleAngle.toFixed(1)})">
+            <polygon points="-3.2,4 0,-66 3.2,4" fill="#f8fafc"/>
+          </g>
+          <circle cx="${cx}" cy="${cy}" r="15" fill="#0b0d12" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+          <text x="${cx}" y="${cy + 5}" fill="#ffffff" font-size="14" font-family="JetBrains Mono, monospace" font-weight="800" text-anchor="middle">${mood.pos}</text>
+          <text x="${cx}" y="137" fill="${mood.color}" font-size="11.5" font-weight="800" text-anchor="middle">${mood.label}</text>
         </svg>
       `;
     }
@@ -1785,28 +1975,17 @@
 
       const tiles = [
         {
-          id: 'cycle', title: '綜合景氣', tag: regionTag,
-          metric: `${summary.dimScores.cycle} 分`,
-          svg: buildSkyOrbSvg(summary.dimScores.cycle, scoreToCode(summary.dimScores.cycle))
-        },
-        {
-          id: 'inflation', title: '通膨與物價', tag: regionTag,
-          metric: inflSubtitle,
-          svg: buildThermometerSvg(repInflation)
-        },
-        {
-          id: 'liquidity', title: '利率與資金', tag: regionTag,
-          metric: summary.dimScores.liquidity >= 72 ? '氣壓平穩' : summary.dimScores.liquidity >= 52 ? '偏緊觀察' : '高壓緊縮',
-          svg: buildBarometerSvg(summary.dimScores.liquidity)
-        },
-        {
-          id: 'labor', title: '濕度與能見度', tag: regionTag,
-          metric: view === 'tw' ? `外銷訂單 ${getIndicatorById('tw_export_orders')?.value ?? 0}%` : `動能 ${summary.dimScores.labor} 分`,
-          svg: buildHygrometerSvg(summary.dimScores.labor)
+          id: 'labor', title: '能見度與動能', tag: regionTag,
+          metric: view === 'tw'
+            ? `外銷訂單 ${getIndicatorById('tw_export_orders')?.value >= 0 ? '+' : ''}${getIndicatorById('tw_export_orders')?.value ?? 0}%`
+            : view === 'us'
+              ? `非農 ${getIndicatorById('us_nfp')?.value >= 0 ? '+' : ''}${getIndicatorById('us_nfp')?.value ?? 0}K`
+              : `動能 ${summary.dimScores.labor} 分`,
+          svg: buildVisibilityScopeSvg(summary.dimScores.labor)
         },
         {
           id: 'sentiment', title: '市場情緒', tag: view === 'tw' ? '🌐 全球外溢' : '🇺🇸 全球',
-          metric: `VIX ${vix} · ${mood.label}`,
+          metric: `指數 ${mood.pos} · ${mood.label}`,
           svg: buildSentimentMeterSvg(mood)
         },
         {
@@ -1885,6 +2064,36 @@
         </div>
       ` : '';
 
+      // CNN 風格情緒歷史對比橫條（僅於市場情緒維度顯示）
+      let cnnSummaryStrip = '';
+      if (dimId === 'sentiment') {
+        const curVix = getIndicatorById('us_vix');
+        const curHy = getIndicatorById('us_hy_oas');
+        const curDxy = getIndicatorById('us_dxy_broad');
+        const curMood = computeSentimentMood(curVix?.value ?? 16, curHy?.value ?? 3.2, curDxy?.value ?? 1.4);
+        const prevMood = computeSentimentMood(curVix?.prevValue ?? 16, curHy?.prevValue ?? 3.2, curDxy?.prevValue ?? 1.1);
+        cnnSummaryStrip = `
+          <div class="grid grid-cols-2 gap-2.5 mb-3">
+            <div class="p-3 rounded-2xl bg-black border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="text-[10px] text-slate-400">最新情緒指數</div>
+                <div class="text-xs font-bold mt-0.5" style="color:${curMood.color}">${curMood.label}</div>
+              </div>
+              <span class="w-9 h-9 rounded-full flex items-center justify-center font-mono font-extrabold text-sm text-white border"
+                style="background:${curMood.fill};border-color:${curMood.color}">${curMood.pos}</span>
+            </div>
+            <div class="p-3 rounded-2xl bg-black border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="text-[10px] text-slate-400">前期情緒指數</div>
+                <div class="text-xs font-bold mt-0.5" style="color:${prevMood.color}">${prevMood.label}</div>
+              </div>
+              <span class="w-9 h-9 rounded-full flex items-center justify-center font-mono font-extrabold text-sm text-white border"
+                style="background:${prevMood.fill};border-color:${prevMood.color}">${prevMood.pos}</span>
+            </div>
+          </div>
+        `;
+      }
+
       document.getElementById('dimensionSheetContent').innerHTML = `
         <div class="flex items-start justify-between gap-2 mb-3.5">
           <div>
@@ -1898,6 +2107,7 @@
         </div>
 
         ${spilloverBanner}
+        ${cnnSummaryStrip}
 
         <div class="space-y-2.5">
           ${items.map(ind => {
