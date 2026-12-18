@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>隨身財經氣象台 v3｜Macro Weather Station</title>
+
+  <!-- PWA 行動端設定與內聯 SVG 圖示 -->
+  <meta name="theme-color" content="#080c14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="財經氣象台" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='42' cy='22' r='8' fill='%23fbbf24'/%3E%3Cpath d='M16 44h28a9 9 0 001.5-17.88A12 12 0 0021.4 27.5 8 8 0 0016 44z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230ea5e9'/%3E%3Ccircle cx='42' cy='22' r='8' fill='%23fbbf24'/%3E%3Cpath d='M16 44h28a9 9 0 001.5-17.88A12 12 0 0021.4 27.5 8 8 0 0016 44z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #080c14;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* 深色玻璃擬態 */
+    .glass-card {
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.34);
+    }
+    .glass-sub {
+      background: rgba(30, 41, 59, 0.46);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* 五級動態天象天空漸層 */
+    .weather-bg { transition: background 1s ease; }
+    .bg-weather-sunny {
+      background: radial-gradient(circle at 84% 8%, rgba(251, 191, 36, 0.30) 0%, rgba(14, 165, 233, 0.28) 38%, #080c14 82%);
+    }
+    .bg-weather-partly_cloudy {
+      background: radial-gradient(circle at 80% 10%, rgba(56, 189, 248, 0.24) 0%, rgba(71, 85, 105, 0.34) 42%, #080c14 85%);
+    }
+    .bg-weather-cloudy {
+      background: radial-gradient(circle at 55% 6%, rgba(139, 92, 246, 0.18) 0%, rgba(51, 65, 85, 0.40) 44%, #080c14 86%);
+    }
+    .bg-weather-rain {
+      background: radial-gradient(circle at 75% 8%, rgba(99, 102, 241, 0.32) 0%, rgba(30, 58, 138, 0.36) 44%, #080c14 86%);
+    }
+    .bg-weather-storm {
+      background: radial-gradient(circle at 78% 8%, rgba(225, 29, 72, 0.30) 0%, rgba(76, 29, 149, 0.44) 44%, #080c14 88%);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.06); }
+    }
+    @keyframes rainFall {
+      0% { transform: translateY(-20px) translateX(0); opacity: 0; }
+      25% { opacity: 0.55; }
+      100% { transform: translateY(150px) translateX(-16px); opacity: 0; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(42px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-float { animation: floatSlow 5.5s ease-in-out infinite; }
+    .animate-glow { animation: pulseGlow 4s ease-in-out infinite; }
+    .animate-slide-up { animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .rain-drop {
+      position: absolute;
+      width: 1.5px;
+      height: 18px;
+      background: linear-gradient(to bottom, transparent, rgba(165, 180, 252, 0.7));
+      animation: rainFall 1.05s linear infinite;
+    }
+
+    /* 滑桿美化 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.14);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+      cursor: pointer;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="weather-bg bg-weather-partly_cloudy min-h-screen pb-24 selection:bg-sky-500/30">
+
+  <!-- 動態天氣粒子層 -->
+  <div id="weatherParticles" class="fixed inset-0 pointer-events-none overflow-hidden z-0"></div>
+
+  <!-- 主容器 -->
+  <div class="relative z-10 max-w-5xl mx-auto px-4 pt-4 sm:pt-6">
+
+    <!-- 頂部品牌與即時同步狀態列 -->
+    <header class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 flex-shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">隨身財經氣象台</h1>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">v3</span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-mono tracking-wide">MACRO WEATHER STATION</p>
+        </div>
+      </div>
+
+      <!-- 右上角即時觀測同步狀態列 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <span id="customBadgeHeader" class="hidden items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-300">
+          ✨ 已客製化
+        </span>
+        <div id="liveSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-900/75 border border-white/15 backdrop-blur">
+          <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+          <span id="liveSyncText" class="text-slate-200 font-mono">連線觀測站...</span>
+          <button id="btnRefreshLive" onclick="syncLiveMacroWeather({ manual: true })" title="重新抓取最新資料"
+            class="ml-1 w-5 h-5 rounded-full hover:bg-white/10 text-sky-300 hover:text-white flex items-center justify-center transition">
+            ↻
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 模擬模式全域提示條 -->
+    <div id="simModeBanner" class="hidden mb-4 glass-card rounded-2xl px-4 py-2.5 border border-amber-400/35 bg-amber-950/30 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs text-amber-200">
+        <span>🎛️</span>
+        <span>目前處於<strong>情境模擬模式</strong>，畫面數值已偏離實測觀測值。</span>
+      </div>
+      <button onclick="resetSimulation()" class="flex-shrink-0 px-3 py-1 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-amber-200 text-xs font-bold transition">
+        還原最新實測數據
+      </button>
+    </div>
+
+    <!-- ==================== 分頁 1：天象總覽 (Overview) ==================== -->
+    <section id="tab-overview" class="tab-section space-y-4">
+      <!-- Hero 動態天象主卡片 -->
+      <div class="glass-card rounded-3xl p-5 sm:p-6 relative overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="inline-flex p-1 rounded-2xl bg-slate-900/75 border border-white/10">
+            <button onclick="setOverviewRegion('combined')" data-oregion="combined" class="oregion-btn px-3 py-1 rounded-xl text-xs font-medium transition bg-sky-500 text-white shadow">台美綜合 (65/35)</button>
+            <button onclick="setOverviewRegion('us')" data-oregion="us" class="oregion-btn px-3 py-1 rounded-xl text-xs font-medium transition text-slate-400 hover:text-white">🇺🇸 美國視角</button>
+            <button onclick="setOverviewRegion('tw')" data-oregion="tw" class="oregion-btn px-3 py-1 rounded-xl text-xs font-medium transition text-slate-400 hover:text-white">🇹🇼 台灣視角</button>
+          </div>
+          <span id="lastUpdatedLabel" class="text-[11px] text-slate-400 font-mono">基準資料</span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div class="flex items-center gap-4">
+            <div id="heroWeatherIcon" class="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 flex items-center justify-center"></div>
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span id="heroWeatherTag" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30">多雲時晴</span>
+                <span id="heroCapBadge" class="hidden px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/25 text-rose-300 border border-rose-400/40">熔斷上限鎖定</span>
+              </div>
+              <h2 id="heroWeatherLabel" class="text-2xl sm:text-3xl font-bold text-white tracking-tight">多雲時晴（溫和擴張）</h2>
+              <p id="heroWeatherHeadline" class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed max-w-lg"></p>
+            </div>
+          </div>
+
+          <div class="flex sm:flex-col items-baseline sm:items-end justify-between border-t sm:border-t-0 border-white/10 pt-3 sm:pt-0">
+            <span class="text-xs text-slate-400">綜合氣象健康度</span>
+            <div class="flex items-baseline gap-1 mt-1">
+              <span id="heroScore" class="text-5xl sm:text-6xl font-bold font-mono tabular-nums tracking-tighter text-white">74</span>
+              <span class="text-sm text-slate-400 font-mono">/100</span>
+            </div>
+            <span id="heroRawScoreNote" class="hidden text-[11px] font-mono text-rose-300/90 mt-0.5">原始分數：--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 綜合評論與資產配置直覺提示 -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-sky-400">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🎙️</span>
+            <h3 class="text-sm font-bold text-white">氣象台綜合評論與資產配置提示</h3>
+          </div>
+          <button onclick="openCustomizerAt('tiers')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-medium transition">
+            ✏️ 微調評論
+          </button>
+        </div>
+        <p id="heroAdviceText" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+
+      <!-- 4 條特報熔斷警報橫幅 -->
+      <div id="alertBannerContainer" class="hidden space-y-2"></div>
+
+      <!-- 五角氣象雷達圖 + 五大維度進度條卡片 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 glass-card rounded-3xl p-5 flex flex-col items-center justify-center">
+          <div class="w-full flex items-center justify-between mb-1">
+            <h3 class="text-sm font-bold text-white">五大氣象維度雷達</h3>
+            <span id="radarNoteLabel" class="text-[11px] text-slate-400">美 65% / 台 35%</span>
+          </div>
+          <div id="radarChartContainer" class="w-full max-w-[300px] aspect-square flex items-center justify-center"></div>
+        </div>
+
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3" id="dimensionCardsGrid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：指標觀測 (Indicators) ==================== -->
+    <section id="tab-indicators" class="tab-section hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="searchInput" type="text" placeholder="搜尋指標名稱、代碼 (如 us_core_pce、VIX、國發會)..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/75 border border-white/10 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-400 transition" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-slate-900/60 border border-white/10">
+            <button onclick="setFilterRegion('ALL')" data-fregion="ALL" class="fregion-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500 text-white">全部</button>
+            <button onclick="setFilterRegion('US')" data-fregion="US" class="fregion-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white">🇺🇸 美國</button>
+            <button onclick="setFilterRegion('TW')" data-fregion="TW" class="fregion-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white">🇹🇼 台灣</button>
+          </div>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2.5 py-1 rounded-xl bg-slate-900/60 border border-white/10">
+            <input id="onlyAlertToggle" type="checkbox" class="sr-only peer" />
+            <div class="w-8 h-4.5 bg-slate-700 rounded-full peer peer-checked:bg-amber-500 relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+            <span class="text-xs text-slate-300">僅看警戒 (Lv &le; 3)</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="dimensionFilterTabs"></div>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <span id="indicatorCountLabel" class="text-xs text-slate-400">顯示 20 項指標</span>
+        <span class="text-[11px] text-slate-500">點擊卡片開啟隨身百科與個人筆記</span>
+      </div>
+      <div id="indicatorsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ==================== 分頁 3：模擬與更新 (Simulator & TW Helper) ==================== -->
+    <section id="tab-simulator" class="tab-section hidden space-y-4">
+      <!-- 吸頂即時播報條 -->
+      <div class="sticky top-2 z-30 glass-card rounded-2xl p-3.5 border border-sky-400/30 shadow-xl flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="simMiniIcon" class="w-10 h-10 flex-shrink-0 flex items-center justify-center"></div>
+          <div>
+            <div class="text-[11px] text-slate-400">即時模擬綜合天象</div>
+            <div id="simMiniTitle" class="text-sm sm:text-base font-bold text-white">多雲時晴（溫和擴張）</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400">綜合分數</div>
+            <div id="simMiniScore" class="text-xl font-bold font-mono tabular-nums text-sky-400">74</div>
+          </div>
+          <button onclick="openMacroJsonModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-medium text-slate-200 transition">
+            匯出 JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- 一鍵情境壓力測試 -->
+      <div class="glass-card rounded-2xl p-4">
+        <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">一鍵情境壓力測試</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button onclick="applyScenario('goldilocks')" class="p-3 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-500/30 text-left transition">
+            <div class="text-xs font-bold text-emerald-400">☀️ 金髮女孩</div>
+            <div class="text-[10px] text-emerald-300/70 mt-0.5">溫和擴張・低通膨</div>
+          </button>
+          <button onclick="applyScenario('inflation')" class="p-3 rounded-xl bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/30 text-left transition">
+            <div class="text-xs font-bold text-amber-400">🔥 通膨升溫</div>
+            <div class="text-[10px] text-amber-300/70 mt-0.5">觸發高溫特報熔斷</div>
+          </button>
+          <button onclick="applyScenario('recession')" class="p-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-left transition">
+            <div class="text-xs font-bold text-rose-400">⛈️ 硬著陸衰退</div>
+            <div class="text-[10px] text-rose-300/70 mt-0.5">觸發颱風警報熔斷</div>
+          </button>
+          <button onclick="resetSimulation()" class="p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-left transition">
+            <div class="text-xs font-bold text-sky-400">📡 還原實測</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">回復最新同步觀測值</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 台灣 6 項月度更新小幫手 (Plan B 專屬利器) -->
+      <div class="glass-card rounded-2xl border border-emerald-400/30 bg-emerald-950/15 overflow-hidden">
+        <button onclick="toggleTwHelper()" class="w-full p-4 flex items-center justify-between text-left hover:bg-white/5 transition">
+          <div class="flex items-center gap-2.5">
+            <span class="text-lg">🇹🇼</span>
+            <div>
+              <h3 class="text-sm font-bold text-emerald-300">台灣 6 項月度更新小幫手（Plan B 專屬）</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">月底填完數字一鍵產生 <code class="text-emerald-300">data/tw_manual_override.json</code>，零格式錯誤</p>
+            </div>
+          </div>
+          <span id="twHelperArrow" class="text-slate-400 text-sm transition-transform">▼</span>
+        </button>
+
+        <div id="twHelperBody" class="hidden px-4 pb-4 space-y-3 border-t border-white/10 pt-3">
+          <div id="twHelperInputs" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-white/10">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-mono text-emerald-300">data/tw_manual_override.json 即時預覽</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="downloadTextFile('tw_manual_override.json', document.getElementById('twHelperPreview').textContent)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 font-medium">下載</button>
+                <button onclick="copyText(document.getElementById('twHelperPreview').textContent, '已複製 tw_manual_override.json')" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[11px] text-slate-950 font-bold">一鍵複製 JSON</button>
+              </div>
+            </div>
+            <pre id="twHelperPreview" class="text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed max-h-48"></pre>
+          </div>
+
+          <div class="p-3 rounded-xl bg-sky-950/30 border border-sky-400/20 text-[11px] text-slate-300 leading-relaxed">
+            <strong class="text-sky-300">📌 前往 GitHub 更新步驟：</strong>
+            開啟您的 GitHub Repo → 點擊 <code class="text-white">data/tw_manual_override.json</code> → 點右上角鉛筆圖示 <strong>Edit</strong> → 全選貼上上方 JSON → 點 <strong>Commit changes</strong>，隔日 06:30（或至 Actions 手動執行）即自動生效！
+          </div>
+        </div>
+      </div>
+
+      <!-- 2 項選配手動補登 PMI -->
+      <div class="glass-card rounded-2xl p-4 border border-indigo-400/25 bg-indigo-950/20">
+        <div class="mb-3">
+          <h3 class="text-sm font-bold text-indigo-300">✍️ 選配手動補登區（存於本機，不影響 18 項自動計分）</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">美國 ISM 製造業 PMI 與台灣中經院製造業 PMI 僅供卡片參考顯示</p>
+        </div>
+        <div id="manualEntryContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- 180 天殖利率倒掛開關 + 18 項核心指標滑桿 -->
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-sky-300">🌊 過去 180 天內曾發生美債 10Y-2Y 倒掛（熔斷規則 #4）</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">後端會自動從 200 日歷史偵測並寫入 JSON；您也可在此手動切換測試</div>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="simInverted180dToggle" type="checkbox" onchange="toggleInverted180d(this.checked)" class="sr-only peer" />
+          <div class="w-10 h-5.5 bg-slate-700 rounded-full peer peer-checked:bg-sky-500 relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:after:translate-x-4.5"></div>
+          <span id="simInverted180dLabel" class="text-xs font-mono text-slate-300">否</span>
+        </label>
+      </div>
+
+      <div class="space-y-3">
+        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">18 項核心指標即時滑桿模擬</h3>
+        <div id="simulatorSlidersContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 4：評論微調 (Customize Workbench) ==================== -->
+    <section id="tab-customizer" class="tab-section hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-white">評論與評分規則微調工作台</h2>
+            <span id="customStatusPill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-white/10">預設模式</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">所有微調即時生效並永久存於本機，不會被每日雲端同步覆蓋</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openConfigModal()" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-medium transition">
+            匯出 / 匯入設定
+          </button>
+          <button onclick="requestResetConfig()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-xs font-medium transition">
+            全部還原預設
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 個子分頁導覽 -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button onclick="setCustomSubTab('tiers')" data-csub="tiers" class="csub-btn flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition bg-sky-500 text-white shadow">A. 天象評論與切點</button>
+        <button onclick="setCustomSubTab('weights')" data-csub="weights" class="csub-btn flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition bg-slate-900/70 text-slate-400 hover:text-white border border-white/10">B. 權重與配分</button>
+        <button onclick="setCustomSubTab('breakers')" data-csub="breakers" class="csub-btn flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition bg-slate-900/70 text-slate-400 hover:text-white border border-white/10">C. 特報熔斷規則</button>
+        <button onclick="setCustomSubTab('thresholds')" data-csub="thresholds" class="csub-btn flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition bg-slate-900/70 text-slate-400 hover:text-white border border-white/10">D. 單一指標門檻與筆記</button>
+      </div>
+
+      <div id="customizerSubContent" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== 分頁 5：觀測排程 (Calendar) ==================== -->
+    <section id="tab-schedule" class="tab-section hidden space-y-4">
+      <!-- 台灣月底集中更新提醒橫幅 -->
+      <div class="glass-card rounded-2xl p-4 border-l-4 border-l-emerald-400 bg-emerald-950/20">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-emerald-300">🇹🇼 台灣月底集中更新提醒（每月只要 2 分鐘）</h3>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+              台灣核心月頻指標高度集中於月底一週：<strong>20 日外銷訂單</strong>、<strong>24 日 M1B/M2 剪刀差</strong>、<strong>27 日國發會景氣燈號</strong>。建議每個月 28 日前後開啟「模擬與更新 → 台灣月度更新小幫手」一次打包更新即可！
+            </p>
+          </div>
+          <button onclick="openTwHelperDirect()" class="flex-shrink-0 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-300 text-xs font-bold transition">
+            前往更新
+          </button>
+        </div>
+      </div>
+
+      <!-- 每月發布日曆 -->
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-white">每月台美總經數據發布日曆</h2>
+            <p class="text-xs text-slate-400 mt-0.5">美國 12 項由 FRED 每日自動同步；台灣 6 項由手動檔精準維護</p>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-slate-900/60 border border-white/10">
+            <button onclick="setScheduleRegion('ALL')" data-sregion="ALL" class="sregion-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500 text-white">全部</button>
+            <button onclick="setScheduleRegion('US')" data-sregion="US" class="sregion-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white">🇺🇸 美國</button>
+            <button onclick="setScheduleRegion('TW')" data-sregion="TW" class="sregion-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white">🇹🇼 台灣</button>
+          </div>
+        </div>
+        <div id="scheduleTimeline" class="space-y-5 relative before:content-[''] before:absolute before:left-[15px] before:top-2 before:bottom-2 before:w-0.5 before:bg-white/10"></div>
+      </div>
+
+      <!-- 五級氣象判讀心法 -->
+      <div class="glass-card rounded-2xl p-5">
+        <h3 class="text-sm font-bold text-white mb-3">📖 五級財經氣象判讀心法</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-400/25">
+            <div class="font-bold text-sky-300 mb-1">☀️ 晴朗 (80-100)</div>
+            <p class="text-slate-300 leading-relaxed">景氣溫和擴張、通膨貼近目標，風險資產順風。</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-400/10 border border-slate-400/25">
+            <div class="font-bold text-slate-200 mb-1">⛅ 多雲 (65-79)</div>
+            <p class="text-slate-300 leading-relaxed">基本面尚穩但局部有雜音，留意估值與類股輪動。</p>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-400/25">
+            <div class="font-bold text-indigo-300 mb-1">🌥️ 陰天 (50-64)</div>
+            <p class="text-slate-300 leading-relaxed">高壓緊縮或景氣過熱浮現，逐步拉高防禦比重。</p>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25">
+            <div class="font-bold text-amber-300 mb-1">🌧️ 陣雨 (35-49)</div>
+            <p class="text-slate-300 leading-relaxed">衰退或高通膨逆風升溫，減碼高波動資產。</p>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-400/25">
+            <div class="font-bold text-rose-300 mb-1">⛈️ 雷雨 (0-34)</div>
+            <p class="text-slate-300 leading-relaxed">系統性危機或衰退觸發，以公債與現金避險為先。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== 底部固定 5 分頁導覽列 ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 px-2 pb-3 pt-1 pointer-events-none">
+    <div class="max-w-lg mx-auto glass-card rounded-2xl p-1.5 flex items-center justify-around pointer-events-auto border border-white/15 shadow-2xl">
+      <button onclick="switchTab('overview')" data-tab="overview" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-sky-400 bg-sky-500/15 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+        <span class="text-[10px] font-medium mt-0.5">天象總覽</span>
+      </button>
+      <button onclick="switchTab('indicators')" data-tab="indicators" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[10px] font-medium mt-0.5">指標觀測</span>
+      </button>
+      <button onclick="switchTab('simulator')" data-tab="simulator" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        <span class="text-[10px] font-medium mt-0.5">模擬與更新</span>
+      </button>
+      <button onclick="switchTab('customizer')" data-tab="customizer" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        <span class="text-[10px] font-medium mt-0.5">評論微調</span>
+      </button>
+      <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-[10px] font-medium mt-0.5">觀測排程</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== 隨身指標百科抽屜 Modal ==================== -->
+  <div id="indicatorModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4" onclick="closeModalOnBackdrop(event, 'indicatorModal')">
+    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto glass-card rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 animate-slide-up border border-white/15">
+      <div class="w-12 h-1.5 bg-slate-600/70 rounded-full mx-auto mb-4 sm:hidden"></div>
+      <div id="indicatorModalContent"></div>
+    </div>
+  </div>
+
+  <!-- ==================== macro_weather.json 契約預覽 Modal ==================== -->
+  <div id="macroJsonModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4" onclick="closeModalOnBackdrop(event, 'macroJsonModal')">
+    <div class="w-full max-w-2xl max-h-[85vh] flex flex-col glass-card rounded-t-3xl sm:rounded-3xl p-5 animate-slide-up border border-white/15">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-base font-bold text-white font-mono">macro_weather.json</h3>
+          <p class="text-xs text-slate-400">與後端 Python 腳本 100% 對齊之標準資料契約</p>
+        </div>
+        <button onclick="closeModal('macroJsonModal')" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <pre id="macroJsonCode" class="flex-1 overflow-auto p-3.5 rounded-xl bg-slate-950/90 border border-white/10 text-[11px] font-mono text-sky-300 leading-relaxed max-h-[50vh]"></pre>
+      <div class="flex justify-end gap-2 mt-4">
+        <button onclick="downloadTextFile('macro_weather.json', document.getElementById('macroJsonCode').textContent)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-xs font-bold transition">下載檔案</button>
+        <button onclick="copyText(document.getElementById('macroJsonCode').textContent, '已複製 macro_weather.json')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition">一鍵複製</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== scoring_config.json 匯出/匯入 Modal ==================== -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4" onclick="closeModalOnBackdrop(event, 'configModal')">
+    <div class="w-full max-w-2xl max-h-[88vh] flex flex-col glass-card rounded-t-3xl sm:rounded-3xl p-5 animate-slide-up border border-white/15">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-base font-bold text-white font-mono">scoring_config.json</h3>
+          <p class="text-xs text-slate-400">匯出備份您的客製化評論與規則，或貼上 JSON 進行匯入</p>
+        </div>
+        <button onclick="closeModal('configModal')" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <textarea id="configJsonTextarea" rows="12" class="w-full p-3 rounded-xl bg-slate-950/90 border border-white/10 text-[11px] font-mono text-fuchsia-300 leading-relaxed focus:outline-none focus:border-sky-400"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
+        <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-xs font-medium cursor-pointer transition">
+          📂 選擇 JSON 檔匯入
+          <input type="file" accept=".json,application/json" onchange="handleConfigFileUpload(event)" class="hidden" />
+        </label>
+        <div class="flex items-center gap-2">
+          <button onclick="downloadTextFile('scoring_config.json', document.getElementById('configJsonTextarea').value)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-xs font-bold transition">下載設定</button>
+          <button onclick="copyText(document.getElementById('configJsonTextarea').value, '已複製 scoring_config.json')" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition">複製</button>
+          <button onclick="applyConfigFromTextarea()" class="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-white text-xs font-bold transition">套用貼上之設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 確認還原預設 Modal ==================== -->
+  <div id="resetConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4" onclick="closeModalOnBackdrop(event, 'resetConfirmModal')">
+    <div class="w-full max-w-sm glass-card rounded-2xl p-5 border border-rose-400/30 animate-slide-up">
+      <h3 class="text-base font-bold text-white mb-1.5">確定還原所有客製化設定？</h3>
+      <p class="text-xs text-slate-300 leading-relaxed mb-4">這將把所有天象評論、權重配分、熔斷門檻、單一指標規則與個人筆記恢復為標準預設值。</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('resetConfirmModal')" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium">取消</button>
+        <button onclick="confirmResetConfig()" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold">確定還原</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 輕提示 -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full bg-slate-900/95 border border-sky-400/40 text-xs font-medium text-white shadow-2xl transition-all duration-300 opacity-0 pointer-events-none translate-y-[-12px]"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 基礎常數、18 項核心指標 + 2 項手動選配 PMI 定義
+    // =========================================================================
+    const LIVE_DATA_URL = './data/macro_weather.json';
+    const STORAGE_CONFIG_KEY = 'mws_custom_config_v3';
+    const STORAGE_MANUAL_KEY = 'mws_manual_pmi_v3';
+    const STORAGE_LIVE_CACHE_KEY = 'mws_last_live_payload_v3';
+
+    const DIMENSIONS = [
+      { id: 'cycle', name: '綜合天象', sub: '景氣與產出', icon: '🌤️' },
+      { id: 'inflation', name: '氣溫計', sub: '通膨與物價', icon: '🌡️' },
+      { id: 'liquidity', name: '氣壓與風向', sub: '利率與資金', icon: '🧭' },
+      { id: 'labor', name: '濕度與能見度', sub: '勞動與實體', icon: '💧' },
+      { id: 'sentiment', name: '陣風與雷達', sub: '市場情緒', icon: '📡' }
+    ];
+
+    const LEVEL_META = {
+      5: { code: 'sunny', label: '晴朗', icon: '☀️', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' },
+      4: { code: 'partly_cloudy', label: '多雲', icon: '⛅', cls: 'bg-slate-400/20 text-slate-200 border-slate-400/30' },
+      3: { code: 'cloudy', label: '陰天', icon: '🌥️', cls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30' },
+      2: { code: 'rain', label: '陣雨', icon: '🌧️', cls: 'bg-amber-500/20 text-amber-300 border-amber-400/30' },
+      1: { code: 'storm', label: '雷雨', icon: '⛈️', cls: 'bg-rose-500/25 text-rose-300 border-rose-400/30' }
+    };
+
+    const BASELINE_INDICATORS = [
+      // 1. 綜合天象 (cycle)
+      {
+        id: 'us_gdp', name: '美國實質 GDP 季增年率', region: 'US', dimension: 'cycle',
+        value: 2.6, prevValue: 2.8, unit: '%', period: '2026-Q3', autoFetch: true, stale: false,
+        source: 'FRED:A191RL1Q225SBEA', releaseFreq: '季（季末次月底）',
+        summary: '衡量美國扣除通膨後的經濟總產出成長速度，1.8%~3.5% 為最健康的金髮女孩擴張區間。',
+        impact: { stock: '溫和擴張最利多美股獲利', bond: '成長放緩有利公債走揚', fx: '美國獨強通常支撐美元' },
+        min: -4, max: 6, step: 0.1
+      },
+      {
+        id: 'us_indpro', name: '美國工業生產指數年增率', region: 'US', dimension: 'cycle',
+        value: 1.4, prevValue: 0.9, unit: '%', period: '2026-10', autoFetch: true, stale: false,
+        source: 'FRED:INDPRO', releaseFreq: '月（每月中旬）',
+        summary: '追蹤美國製造業、礦業與公用事業實質產出年增率，為自動化監測實體製造景氣的核心指標。',
+        impact: { stock: '利多工業與景氣循環股', bond: '製造疲軟時推升避險買盤', fx: '優於預期短線支撐美元' },
+        min: -8, max: 8, step: 0.1
+      },
+      {
+        id: 'tw_ndc_score', name: '國發會景氣對策信號分數', region: 'TW', dimension: 'cycle',
+        value: 34, prevValue: 32, unit: '分', period: '2026-10', autoFetch: true, stale: false,
+        source: 'TW_MANUAL:NDC', releaseFreq: '月（每月 27 日）',
+        summary: '台灣景氣總溫度計（藍9-16、黃藍17-22、綠23-31、黃紅32-37、紅38-45），綠燈最穩健、紅燈需防過熱。',
+        impact: { stock: '綠燈轉黃紅燈多頭強，紅燈高檔防反轉', bond: '過熱使台債殖利率偏升', fx: '出口強勁支撐新台幣' },
+        min: 9, max: 45, step: 1
+      },
+      {
+        id: 'tw_gdp', name: '台灣實質 GDP 年增率', region: 'TW', dimension: 'cycle',
+        value: 3.4, prevValue: 3.1, unit: '%', period: '2026-Q3', autoFetch: true, stale: false,
+        source: 'TW_MANUAL:DGBAS', releaseFreq: '季（季末次月）',
+        summary: '反映台灣科技出口（半導體、AI 伺服器）與內需消費的整體成長動能。',
+        impact: { stock: '支撐台股權值與電子股評價', bond: '成長強勁壓抑台債漲幅', fx: '吸引外資匯入支撐台幣' },
+        min: -3, max: 8, step: 0.1
+      },
+
+      // 2. 氣溫計 (inflation)
+      {
+        id: 'us_core_pce', name: '美國核心 PCE 年增率', region: 'US', dimension: 'inflation',
+        value: 2.4, prevValue: 2.5, unit: '%', period: '2026-10', autoFetch: true, stale: false,
+        source: 'FRED:PCEPILFE', releaseFreq: '月（每月最後一週）',
+        summary: '聯準會（Fed）官方 2% 通膨目標指標，排除食品與能源波動，直接決定升降息節奏。',
+        impact: { stock: '回落至 2% 附近最利多科技股', bond: '通膨降溫直接帶動美債反彈', fx: '降息預期升溫使美元走弱' },
+        min: 0, max: 6.5, step: 0.1
+      },
+      {
+        id: 'us_core_cpi', name: '美國核心 CPI 年增率', region: 'US', dimension: 'inflation',
+        value: 2.8, prevValue: 2.9, unit: '%', period: '2026-11', autoFetch: true, stale: false,
+        source: 'FRED:CPILFESL', releaseFreq: '月（每月 10-14 日）',
+        summary: '排除食品能源的消費者物價，房租權重逾三成，公布當日對股債匯市短線衝擊最大。',
+        impact: { stock: '高於預期易引發估值修正', bond: '推升美債殖利率、壓抑債價', fx: '通膨頑強支撐美元走強' },
+        min: 0, max: 7.0, step: 0.1
+      },
+      {
+        id: 'us_ppi', name: '美國 PPI 最終需求年增率', region: 'US', dimension: 'inflation',
+        value: 2.3, prevValue: 2.1, unit: '%', period: '2026-11', autoFetch: true, stale: false,
+        source: 'FRED:PPIFIS', releaseFreq: '月（每月 11-15 日）',
+        summary: '企業生產端出廠物價，為終端消費通膨（CPI/PCE）的上游領先氣溫計。',
+        impact: { stock: '過高壓縮企業毛利預期', bond: '溫和回落有利債市情緒', fx: '具通膨領先指引效果' },
+        min: -3, max: 9, step: 0.1
+      },
+      {
+        id: 'tw_cpi', name: '台灣 CPI 年增率', region: 'TW', dimension: 'inflation',
+        value: 1.9, prevValue: 2.0, unit: '%', period: '2026-11', autoFetch: true, stale: false,
+        source: 'TW_MANUAL:DGBAS', releaseFreq: '月（每月 5-7 日）',
+        summary: '台灣消費者物價年增率，2.0% 為台灣央行高度關注的通膨警戒線。',
+        impact: { stock: '溫和通膨對台股中性偏多', bond: '持續高於 2.5% 增升息擔憂', fx: '央行鷹派立場支撐台幣' },
+        min: -1.5, max: 5.5, step: 0.1
+      },
+
+      // 3. 氣壓與風向 (liquidity)
+      {
+        id: 'us_fed_rate', name: 'Fed 聯邦基金利率上限', region: 'US', dimension: 'liquidity',
+        value: 3.75, prevValue: 4.00, unit: '%', period: '2026-12', autoFetch: true, stale: false,
+        source: 'FRED:DFEDTARU', releaseFreq: '不定期（FOMC 會議）',
+        summary: '全球資金總水龍頭與無風險定價基準，2.0%~3.25% 屬中性健康水位，過高則形成高氣壓緊縮。',
+        impact: { stock: '預防性降息最利多股市', bond: '降息循環為債市最大順風', fx: '利差縮小通常使美元轉弱' },
+        min: 0, max: 6.5, step: 0.25
+      },
+      {
+        id: 'us_t10y2y', name: '美債 10Y–2Y 殖利率利差', region: 'US', dimension: 'liquidity',
+        value: 0.42, prevValue: 0.35, unit: '%', period: '2026-12-17', autoFetch: true, stale: false,
+        source: 'FRED:T10Y2Y', releaseFreq: '日（每日收盤）',
+        summary: '長短天期美債利差。小於 0（倒掛）為經典衰退前兆；溫和正斜率（0.5%~1.8%）代表金融體系健康。',
+        impact: { stock: '溫和正斜率健康，深度倒掛為中長線警訊', bond: '倒掛結束初期短債常優於長債', fx: '反映市場對長短期景氣定價' },
+        min: -1.5, max: 2.5, step: 0.05
+      },
+      {
+        id: 'tw_m1b_m2', name: '台灣 M1B–M2 剪刀差', region: 'TW', dimension: 'liquidity',
+        value: -0.4, prevValue: -0.6, unit: '%pt', period: '2026-10', autoFetch: true, stale: false,
+        source: 'TW_MANUAL:CBC', releaseFreq: '月（每月 24 日）',
+        summary: '活期資金（M1B）減去廣義貨幣（M2）年增率，《財經氣象台》經典台股內資動能指標。',
+        impact: { stock: '由負轉正（黃金交叉）有利台股內資行情', bond: '負值擴大反映資金偏向保守定存', fx: '外資匯入亦會推升 M1B' },
+        min: -5, max: 6, step: 0.1
+      },
+      {
+        id: 'tw_cbc_rate', name: '台灣央行重貼現率', region: 'TW', dimension: 'liquidity',
+        value: 2.00, prevValue: 2.00, unit: '%', period: '2026-Q3', autoFetch: true, stale: false,
+        source: 'TW_MANUAL:CBC', releaseFreq: '季（3/6/9/12 月）',
+        summary: '台灣央行基準政策利率，牽動房貸、企業融資成本與美台利差。',
+        impact: { stock: '金融股受惠利差，地產股承壓', bond: '利率見頂有利台債買盤', fx: '影響美台利差與外資動向' },
+        min: 1.0, max: 4.0, step: 0.125
+      },
+
+      // 4. 濕度與能見度 (labor)
+      {
+        id: 'us_nfp', name: '美國非農就業月增數', region: 'US', dimension: 'labor',
+        value: 165, prevValue: 152, unit: 'K', period: '2026-11', autoFetch: true, stale: false,
+        source: 'FRED:PAYEMS', releaseFreq: '月（每月第一個週五）',
+        summary: '衡量美國每月新增非農業就業人數，120K~250K 為最理想的溫和擴張區間。',
+        impact: { stock: '溫和增長支撐消費與股市', bond: '數據爆冷推升美債避險買盤', fx: '就業強勁支撐美元表現' },
+        min: -150, max: 380, step: 5
+      },
+      {
+        id: 'us_sahm', name: '薩姆規則衰退指標', region: 'US', dimension: 'labor',
+        value: 0.18, prevValue: 0.21, unit: '%pt', period: '2026-11', autoFetch: true, stale: false,
+        source: 'FRED:SAHMREALTIME', releaseFreq: '月（每月第一個週五）',
+        summary: '失業率 3 個月均線較過去 12 個月低點高出 0.50 百分點以上，歷史上 100% 對應衰退初期。',
+        impact: { stock: '突破 0.50 往往引發股市劇烈修正', bond: '衰退觸發為長債最強多頭訊號', fx: '初期避險推升美元，後續隨降息轉弱' },
+        min: 0.0, max: 1.2, step: 0.02
+      },
+      {
+        id: 'tw_export_orders', name: '台灣外銷訂單年增率', region: 'TW', dimension: 'labor',
+        value: 6.8, prevValue: 5.2, unit: '%', period: '2026-10', autoFetch: true, stale: false,
+        source: 'TW_MANUAL:MOEA', releaseFreq: '月（每月 20 日）',
+        summary: '領先台灣海關出口約 1-2 個月，高度反映全球 AI、半導體與消費性電子拉貨動能。',
+        impact: { stock: '直接牽動台股電子與半導體營收', bond: '影響相對間接', fx: '訂單強勁增加結匯需求支撐台幣' },
+        min: -25, max: 25, step: 0.5
+      },
+
+      // 5. 陣風與雷達 (sentiment)
+      {
+        id: 'us_vix', name: 'VIX 恐慌指數', region: 'US', dimension: 'sentiment',
+        value: 15.8, prevValue: 16.4, unit: '點', period: '2026-12-17', autoFetch: true, stale: false,
+        source: 'FRED:VIXCLS', releaseFreq: '日（每日收盤）',
+        summary: '標普 500 選擇權隱含波動率。12~18 最平穩；突破 28~30 代表市場進入恐慌陣風。',
+        impact: { stock: '與美股高度負相關，飆升時股市急跌', bond: '恐慌飆升時資金湧入美債', fx: '避險情緒推升美元與日圓' },
+        min: 9, max: 50, step: 0.5
+      },
+      {
+        id: 'us_hy_oas', name: '美國高收益債信用利差', region: 'US', dimension: 'sentiment',
+        value: 3.15, prevValue: 3.22, unit: '%', period: '2026-12-17', autoFetch: true, stale: false,
+        source: 'FRED:BAMLH0A0HYM2', releaseFreq: '日（每日收盤）',
+        summary: '非投資等級債與美債殖利率差，偵測企業違約風險與信貸緊縮最靈敏的雷達。',
+        impact: { stock: '利差急升常領先或同步於股市大跌', bond: '高收債受創，公債受惠避險', fx: '信貸壓力擴大時美元流動性需求增' },
+        min: 2.0, max: 9.5, step: 0.1
+      },
+      {
+        id: 'us_dxy_broad', name: '廣義美元指數 250 日乖離率', region: 'US', dimension: 'sentiment',
+        value: 1.4, prevValue: 1.1, unit: '%', period: '2026-12-17', autoFetch: true, stale: false,
+        source: 'FRED:DTWEXBGS', releaseFreq: '日（每日收盤）',
+        summary: '聯準會貿易加權廣義美元指數相對 250 日均線乖離率，捕捉美元急升抽離新興市場資金的風險。',
+        impact: { stock: '美元急升常伴隨外資調節台股', bond: '受美債殖利率動向主導', fx: '直接決定新台幣與亞幣貶值壓力' },
+        min: -8, max: 12, step: 0.2
+      },
+
+      // 6. 選配手動補登 PMI（存於 localStorage，不影響 18 項計分）
+      {
+        id: 'opt_us_ism_pmi', name: '美國 ISM 製造業 PMI', region: 'US', dimension: 'labor',
+        value: 50.4, prevValue: 49.6, unit: '點', period: '本機手動', autoFetch: false, stale: false,
+        source: 'MANUAL:ISM', releaseFreq: '月（每月第 1 工作日）',
+        summary: '全球製造業榮枯線指標（50 以上擴張、50 以下收縮），因版權限制改為選配手動補登，不影響 18 項自動分數。',
+        impact: { stock: '突破 50 為製造業補庫存多頭訊號', bond: '低於 48 壓低美債殖利率', fx: '優於預期短線拉抬美元' },
+        min: 35, max: 65, step: 0.2
+      },
+      {
+        id: 'opt_tw_cier_pmi', name: '台灣中經院製造業 PMI', region: 'TW', dimension: 'labor',
+        value: 51.8, prevValue: 50.8, unit: '點', period: '本機手動', autoFetch: false, stale: false,
+        source: 'MANUAL:CIER', releaseFreq: '月（每月第 1 工作日）',
+        summary: '台灣本土製造業採購經理人指數（50 榮枯線），選配手動補登，僅供卡片參考顯示。',
+        impact: { stock: '與台股基本面循環高度同步', bond: '影響中性', fx: '擴張期常伴隨外銷順差擴大' },
+        min: 35, max: 65, step: 0.2
+      }
+    ];
+
+    // =========================================================================
+    // 2. 預設評論風格與評分規則 (DEFAULT_CONFIG)
+    // =========================================================================
+    const COMMENT_PRESETS = {
+      balanced: {
+        name: '穩健均衡（預設）',
+        tiers: {
+          sunny: { label: '晴空萬里（金髮女孩）', headline: '經濟穩健擴張、通膨受控且資金環境平穩', advice: '風險資產處於順風期，建議維持核心股債均衡配置，順勢參與景氣擴張紅利。' },
+          partly_cloudy: { label: '多雲時晴（溫和擴張）', headline: '景氣動能尚穩，但局部利率或物價指標出現雜音', advice: '景氣尚穩但局部有雜音，建議維持核心持股並留意估值輪動，適度搭配防禦性債券。' },
+          cloudy: { label: '陰天悶熱（景氣分歧）', headline: '緊縮壓力或景氣過熱訊號浮現，多空力量拉鋸', advice: '緊縮壓力或過熱浮現，建議逐步提高防禦型標的與現金比重，避免追高高波動族群。' },
+          rain: { label: '陣雨警報（逆風承壓）', headline: '衰退或高通膨逆風升溫，市場波動顯著放大', advice: '衰退或通膨風險升溫，建議減碼高波動與景氣循環資產，轉進高評級債券與防禦部位。' },
+          storm: { label: '颱風雷雨（高度警戒）', headline: '系統性衰退或信用危機訊號觸發，市場高度避險', advice: '危機／衰退訊號觸發，請嚴控槓桿，以公債與現金避險為先，靜待央行寬鬆轉折。' }
+        }
+      },
+      defensive: {
+        name: '保守防禦派',
+        tiers: {
+          sunny: { label: '晴空萬里（穩健順風）', headline: '總經基本面健康，無明顯系統性風險', advice: '可維持 60/40 股債標準配置，聚焦高股息、投資級債與現金流穩健之龍頭企業。' },
+          partly_cloudy: { label: '多雲時晴（居安思危）', headline: '擴張步入中後段，局部指標開始邊際轉弱', advice: '建議逢高獲利了結部分漲多部位，將債券與現金比重拉升至 45% 以上以降低回檔風險。' },
+          cloudy: { label: '陰天悶熱（防禦警戒）', headline: '景氣能見度下降，高利率與通膨壓力未消', advice: '優先保本，降低股票曝險至 40% 以下，增持短天期美債與公用事業等防禦資產。' },
+          rain: { label: '陣雨警報（嚴控回撤）', headline: '明確逆風來襲，企業獲利下修風險升高', advice: '大幅減碼風險資產，保留充裕現金與高評級公債，切勿輕易接刀。' },
+          storm: { label: '颱風雷雨（全面避險）', headline: '衰退與金融壓力全面爆發，現金為王', advice: '進入最高防禦模式，僅保留核心公債與現金部位，待 VIX 與信用利差見頂回落再評估。' }
+        }
+      },
+      aggressive: {
+        name: '積極成長派',
+        tiers: {
+          sunny: { label: '晴空萬里（全力進攻）', headline: '金髮女孩行情確立，企業獲利與估值雙升', advice: '積極布局成長股、AI 半導體與台美大盤 ETF，充分掌握主升段複利行情。' },
+          partly_cloudy: { label: '多雲時晴（選股不選市）', headline: '大盤維持震盪走高，結構性成長族群領跑', advice: '維持 75% 以上股票部位，汰弱留強集中於外銷訂單與獲利上修之強勢科技龍頭。' },
+          cloudy: { label: '陰天悶熱（區間操作）', headline: '市場進入整理消化期，靜待政策與財報催化', advice: '縮減槓桿但保留核心成長部位，利用回檔分批承接優質標的，保留 15-20% 機動現金。' },
+          rain: { label: '陣雨警報（逢低蓄勢）', headline: '恐慌情緒釋放中，中長線估值漸具吸引力', advice: '暫停追價並適度避險，同時列出優質標的觀察清單，準備於景氣藍燈區分批左側布局。' },
+          storm: { label: '颱風雷雨（危機入市觀察）', headline: '極端恐慌與衰退定價浮現，長線底部正在醞釀', advice: '先確保現金流安全與零槓桿，待薩姆規則或信用利差鈍化時啟動長線分批抄底計畫。' }
+        }
+      }
+    };
+
+    const DEFAULT_CONFIG = {
+      levelScores: { 5: 90, 4: 72, 3: 52, 2: 30, 1: 12 },
+      dimWeights: { cycle: 25, inflation: 20, liquidity: 20, labor: 20, sentiment: 15 },
+      regionSplit: { us: 65, tw: 35 },
+      weatherTiers: [
+        { code: 'sunny', minScore: 80, ...COMMENT_PRESETS.balanced.tiers.sunny },
+        { code: 'partly_cloudy', minScore: 65, ...COMMENT_PRESETS.balanced.tiers.partly_cloudy },
+        { code: 'cloudy', minScore: 50, ...COMMENT_PRESETS.balanced.tiers.cloudy },
+        { code: 'rain', minScore: 35, ...COMMENT_PRESETS.balanced.tiers.rain },
+        { code: 'storm', minScore: 0, ...COMMENT_PRESETS.balanced.tiers.storm }
+      ],
+      circuitBreakers: {
+        recession_storm: {
+          enabled: true, severity: 'storm',
+          sahmMax: 0.50, hyOasMax: 6.0, capScore: 34,
+          title: '🌀 衰退颱風警報（強制熔斷）',
+          detail: '薩姆規則觸及衰退門檻或高收益債信用利差飆升，系統強制鎖定綜合分數上限為 34 分（颱風雷雨）。'
+        },
+        inflation_heat: {
+          enabled: true, severity: 'heat',
+          pceMax: 3.5, cpiMax: 4.0, capScore: 49,
+          title: '🔥 通膨高溫特報（強制熔斷）',
+          detail: '美國核心 PCE 與核心 CPI 同步過熱，央行緊縮風險大增，綜合分數上限鎖定為 49 分（陣雨警報）。'
+        },
+        market_wind: {
+          enabled: true, severity: 'wind',
+          vixMax: 30, dxyMax: 6.5,
+          title: '🌪️ 市場強風特報',
+          detail: 'VIX 恐慌指數飆高或廣義美元乖離過大，短期風險資產波動與外資調節壓力劇增，請留意避險。'
+        },
+        yield_curve: {
+          enabled: true, severity: 'info',
+          t10y2yMin: 0.0,
+          title: '🌊 氣壓反轉觀察（低氣壓潛伏期）',
+          detail: '美債 10Y-2Y 利差處於倒掛狀態或過去 180 天內剛解除倒掛，需防範未來數季的滯後景氣放緩效應。'
+        }
+      },
+      indicatorRules: {
+        us_gdp: { type: 'intervals', levels: { 5: [{ min: 1.8, max: 3.5 }], 4: [{ min: 0.5, max: 1.79 }, { min: 3.51, max: null }], 3: [{ min: 0.0, max: 0.49 }], 2: [{ min: -1.0, max: -0.01 }], 1: [{ min: null, max: -1.01 }] } },
+        us_indpro: { type: 'higher_better', thresholds: [2.0, 0.0, -1.5, -4.0] },
+        tw_ndc_score: { type: 'intervals', levels: { 5: [{ min: 23, max: 31 }], 4: [{ min: 32, max: 37 }, { min: 17, max: 22 }], 3: [{ min: 38, max: 45 }], 2: [{ min: 13, max: 16 }], 1: [{ min: 9, max: 12 }] } },
+        tw_gdp: { type: 'higher_better', thresholds: [3.0, 1.5, 0.0, -1.5] },
+        us_core_pce: { type: 'intervals', levels: { 5: [{ min: 1.7, max: 2.4 }], 4: [{ min: 2.41, max: 2.9 }, { min: 1.2, max: 1.69 }], 3: [{ min: 2.91, max: 3.49 }, { min: 0.5, max: 1.19 }], 2: [{ min: 3.5, max: 4.49 }, { min: null, max: 0.49 }], 1: [{ min: 4.5, max: null }] } },
+        us_core_cpi: { type: 'intervals', levels: { 5: [{ min: 1.8, max: 2.6 }], 4: [{ min: 2.61, max: 3.2 }, { min: 1.2, max: 1.79 }], 3: [{ min: 3.21, max: 3.99 }, { min: 0.5, max: 1.19 }], 2: [{ min: 4.0, max: 4.99 }, { min: null, max: 0.49 }], 1: [{ min: 5.0, max: null }] } },
+        us_ppi: { type: 'intervals', levels: { 5: [{ min: 0.5, max: 2.5 }], 4: [{ min: 2.51, max: 3.5 }, { min: -0.5, max: 0.49 }], 3: [{ min: 3.51, max: 5.0 }, { min: -2.0, max: -0.51 }], 2: [{ min: 5.01, max: 7.0 }, { min: null, max: -2.01 }], 1: [{ min: 7.01, max: null }] } },
+        tw_cpi: { type: 'intervals', levels: { 5: [{ min: 0.8, max: 2.0 }], 4: [{ min: 2.01, max: 2.5 }, { min: 0.2, max: 0.79 }], 3: [{ min: 2.51, max: 3.0 }, { min: -0.5, max: 0.19 }], 2: [{ min: 3.01, max: 4.0 }, { min: null, max: -0.51 }], 1: [{ min: 4.01, max: null }] } },
+        us_fed_rate: { type: 'intervals', levels: { 5: [{ min: 2.0, max: 3.25 }], 4: [{ min: 3.26, max: 4.25 }, { min: 1.0, max: 1.99 }], 3: [{ min: 4.26, max: 5.0 }, { min: null, max: 0.99 }], 2: [{ min: 5.01, max: 5.75 }], 1: [{ min: 5.76, max: null }] } },
+        us_t10y2y: { type: 'intervals', levels: { 5: [{ min: 0.50, max: 1.80 }], 4: [{ min: 0.15, max: 0.49 }, { min: 1.81, max: null }], 3: [{ min: 0.00, max: 0.14 }], 2: [{ min: -0.50, max: -0.01 }], 1: [{ min: null, max: -0.51 }] } },
+        tw_m1b_m2: { type: 'higher_better', thresholds: [1.5, 0.0, -1.5, -3.5] },
+        tw_cbc_rate: { type: 'intervals', levels: { 5: [{ min: 1.50, max: 2.00 }], 4: [{ min: 2.01, max: 2.50 }, { min: 1.25, max: 1.49 }], 3: [{ min: 2.51, max: 3.00 }, { min: null, max: 1.24 }], 2: [{ min: 3.01, max: 3.50 }], 1: [{ min: 3.51, max: null }] } },
+        us_nfp: { type: 'intervals', levels: { 5: [{ min: 120, max: 250 }], 4: [{ min: 75, max: 119 }, { min: 251, max: null }], 3: [{ min: 25, max: 74 }], 2: [{ min: -50, max: 24 }], 1: [{ min: null, max: -51 }] } },
+        us_sahm: { type: 'lower_better', thresholds: [0.20, 0.35, 0.50, 0.75] },
+        tw_export_orders: { type: 'higher_better', thresholds: [8.0, 1.0, -5.0, -15.0] },
+        us_vix: { type: 'intervals', levels: { 5: [{ min: 12, max: 18 }], 4: [{ min: 18.01, max: 22 }, { min: null, max: 11.99 }], 3: [{ min: 22.01, max: 28 }], 2: [{ min: 28.01, max: 35 }], 1: [{ min: 35.01, max: null }] } },
+        us_hy_oas: { type: 'lower_better', thresholds: [3.5, 4.5, 5.5, 7.0] },
+        us_dxy_broad: { type: 'intervals', levels: { 5: [{ min: -2.0, max: 2.0 }], 4: [{ min: 2.01, max: 4.0 }, { min: -4.0, max: -2.01 }], 3: [{ min: 4.01, max: 6.5 }, { min: null, max: -4.01 }], 2: [{ min: 6.51, max: 9.0 }], 1: [{ min: 9.01, max: null }] } }
+      },
+      userNotes: {}
+    };
+
+    const SCHEDULE_ITEMS = [
+      { period: '上旬（1日 - 10日）', day: '每月 1 日', region: 'US', title: '美國 ISM 製造業 PMI（選配手動）', note: '全球景氣風向球，於模擬與更新頁本機補登' },
+      { period: '上旬（1日 - 10日）', day: '每月 1 日', region: 'TW', title: '台灣中經院製造業 PMI（選配手動）', note: '本土製造榮枯線，於模擬與更新頁本機補登' },
+      { period: '上旬（1日 - 10日）', day: '第一週五', region: 'US', title: '美國非農就業 (PAYEMS) & 薩姆規則', note: 'FRED 自動同步，勞動與衰退核心指標' },
+      { period: '上旬（1日 - 10日）', day: '每月 5-7 日', region: 'TW', title: '台灣 CPI 年增率', note: '主計總處公布，可更新至 tw_manual_override.json' },
+      { period: '中旬（11日 - 20日）', day: '每月 10-14 日', region: 'US', title: '美國核心 CPI & PPI 最終需求', note: 'FRED 自動同步，決定通膨高溫特報' },
+      { period: '中旬（11日 - 20日）', day: '約 15-18 日', region: 'US', title: 'FOMC 利率決議 & 美國工業生產', note: 'FRED 自動同步，檢視資金氣壓與製造動能' },
+      { period: '中旬（11日 - 20日）', day: '每月 20 日', region: 'TW', title: '⭐ 台灣外銷訂單年增率', note: '經濟部公布（月底集中更新項目 #1）' },
+      { period: '下旬（21日 - 月底）', day: '每月 24 日', region: 'TW', title: '⭐ 台灣 M1B–M2 剪刀差', note: '央行公布（月底集中更新項目 #2）' },
+      { period: '下旬（21日 - 月底）', day: '每月 27 日', region: 'TW', title: '⭐ 國發會景氣對策信號分數', note: '國發會公布（月底集中更新項目 #3）' },
+      { period: '下旬（21日 - 月底）', day: '最後一週', region: 'US', title: '美國核心 PCE & 實質 GDP', note: 'FRED 自動同步，Fed 官方通膨目標壓軸' },
+      { period: '每日收盤自動更新', day: '每個交易日', region: 'US', title: '10Y-2Y 利差、VIX、高收債利差、美元乖離', note: 'FRED 每日 06:30 自動同步，即時監控陣風與熔斷' }
+    ];
+
+    // =========================================================================
+    // 3. 應用程式狀態與本機儲存
+    // =========================================================================
+    const deepClone = (o) => JSON.parse(JSON.stringify(o));
+
+    let state = {
+      activeTab: 'overview',
+      overviewRegion: 'combined',
+      filterRegion: 'ALL',
+      filterDimension: 'ALL',
+      onlyAlert: false,
+      searchQuery: '',
+      scheduleRegion: 'ALL',
+      customSubTab: 'tiers',
+      selectedRuleIndicatorId: 'us_core_pce',
+      twHelperOpen: false,
+      isSimulated: false,
+      t10y2yInvertedWithin180d: false,
+      liveBaselineInverted180d: false,
+      lastSyncedAt: null,
+      liveBaselineValues: {}, // 儲存最新同步之實測快照，供模擬器一鍵還原
+      config: deepClone(DEFAULT_CONFIG),
+      indicators: deepClone(BASELINE_INDICATORS),
+      twHelperDraft: {}
+    };
+
+    function loadSavedConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_CONFIG_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state.config = {
+          ...deepClone(DEFAULT_CONFIG),
+          ...parsed,
+          levelScores: { ...DEFAULT_CONFIG.levelScores, ...(parsed.levelScores || {}) },
+          dimWeights: { ...DEFAULT_CONFIG.dimWeights, ...(parsed.dimWeights || {}) },
+          regionSplit: { ...DEFAULT_CONFIG.regionSplit, ...(parsed.regionSplit || {}) },
+          circuitBreakers: { ...deepClone(DEFAULT_CONFIG.circuitBreakers), ...(parsed.circuitBreakers || {}) },
+          indicatorRules: { ...deepClone(DEFAULT_CONFIG.indicatorRules), ...(parsed.indicatorRules || {}) },
+          userNotes: { ...(parsed.userNotes || {}) }
+        };
+      } catch (e) {}
+    }
+
+    function saveConfig() {
+      try { localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(state.config)); } catch (e) {}
+    }
+
+    function isConfigCustomized() {
+      return JSON.stringify(state.config) !== JSON.stringify(DEFAULT_CONFIG);
+    }
+
+    function snapshotLiveBaseline() {
+      const snap = {};
+      state.indicators.forEach(i => {
+        if (i.autoFetch) snap[i.id] = i.value;
+      });
+      state.liveBaselineValues = snap;
+      state.liveBaselineInverted180d = state.t10y2yInvertedWithin180d;
+      initTwHelperDraft();
+    }
+
+    function initTwHelperDraft() {
+      const draft = {};
+      state.indicators.filter(i => i.autoFetch && i.region === 'TW').forEach(i => {
+        draft[i.id] = { value: i.value, prev_value: i.prevValue, period: i.period };
+      });
+      state.twHelperDraft = draft;
+    }
+
+    // =========================================================================
+    // 4. 雲端 ./data/macro_weather.json 即時同步引擎 (v3 核心)
+    // =========================================================================
+    function formatTaipeiTime(isoStr) {
+      if (!isoStr) return '--';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 16).replace('T', ' ');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function applyRemotePayload(payload, { isOfflineCache = false } = {}) {
+      const liveMap = new Map(payload.indicators.map(item => [item.id, item]));
+      state.indicators.forEach(ind => {
+        if (!ind.autoFetch) return; // 絕對不動 2 項手動 PMI
+        const fresh = liveMap.get(ind.id);
+        if (!fresh) return;
+        ind.value = Number(fresh.value);
+        if (fresh.prev_value !== undefined) ind.prevValue = Number(fresh.prev_value);
+        if (fresh.period) ind.period = String(fresh.period);
+        ind.stale = isOfflineCache ? true : Boolean(fresh.stale);
+        if (fresh.source) ind.source = String(fresh.source);
+      });
+
+      if (payload.meta && typeof payload.meta.t10y2y_inverted_within_180d === 'boolean') {
+        state.t10y2yInvertedWithin180d = payload.meta.t10y2y_inverted_within_180d;
+      }
+      state.lastSyncedAt = payload.updated_at || null;
+      state.isSimulated = false;
+      snapshotLiveBaseline();
+    }
+
+    async function syncLiveMacroWeather({ manual = false } = {}) {
+      const dotEl = document.getElementById('liveSyncDot');
+      const textEl = document.getElementById('liveSyncText');
+      if (dotEl && textEl) {
+        dotEl.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+        textEl.textContent = manual ? '同步中...' : '連線觀測站...';
+      }
+
+      try {
+        const res = await fetch(`${LIVE_DATA_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        if (!payload || !Array.isArray(payload.indicators)) throw new Error('JSON 格式不符');
+
+        applyRemotePayload(payload, { isOfflineCache: false });
+        try { localStorage.setItem(STORAGE_LIVE_CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
+
+        const tStr = formatTaipeiTime(payload.updated_at);
+        const staleCount = payload.meta?.stale_count ?? state.indicators.filter(i => i.autoFetch && i.stale).length;
+        if (dotEl && textEl) {
+          if (staleCount > 0) {
+            dotEl.className = 'w-2 h-2 rounded-full bg-amber-400';
+            textEl.textContent = `已同步 ${tStr} (${staleCount}沿用)`;
+          } else {
+            dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            textEl.textContent = `已同步 ${tStr}`;
+          }
+        }
+        renderAll();
+        if (manual) showToast(`已同步最新觀測資料 (${tStr})`);
+      } catch (err) {
+        // 讀取失敗：優先回退讀取本機離線快取
+        const cachedRaw = localStorage.getItem(STORAGE_LIVE_CACHE_KEY);
+        if (cachedRaw && !manual) {
+          try {
+            const cached = JSON.parse(cachedRaw);
+            if (Array.isArray(cached.indicators)) {
+              applyRemotePayload(cached, { isOfflineCache: true });
+              if (dotEl && textEl) {
+                dotEl.className = 'w-2 h-2 rounded-full bg-amber-400';
+                textEl.textContent = `離線快取 ${formatTaipeiTime(cached.updated_at)}`;
+              }
+              renderAll();
+              return;
+            }
+          } catch (e) {}
+        }
+
+        // 無快取則使用內建示範基準資料
+        snapshotLiveBaseline();
+        if (dotEl && textEl) {
+          dotEl.className = 'w-2 h-2 rounded-full bg-slate-400';
+          textEl.textContent = '示範基準模式';
+        }
+        renderAll();
+        if (manual) showToast('尚未偵測到雲端 JSON，目前顯示示範基準資料');
+      }
+    }
+
+    // =========================================================================
+    // 5. 氣象評分與 4 條熔斷計算引擎
+    // =========================================================================
+    function evaluateIndicatorByRule(val, rule, levelScores) {
+      const v = Number(val);
+      let level = 3;
+      if (!rule) return { level: 4, score: levelScores[4], weather: LEVEL_META[4].code };
+
+      if (rule.type === 'higher_better') {
+        const [t5, t4, t3, t2] = rule.thresholds;
+        if (v >= t5) level = 5;
+        else if (v >= t4) level = 4;
+        else if (v >= t3) level = 3;
+        else if (v >= t2) level = 2;
+        else level = 1;
+      } else if (rule.type === 'lower_better') {
+        const [t5, t4, t3, t2] = rule.thresholds;
+        if (v < t5) level = 5;
+        else if (v < t4) level = 4;
+        else if (v < t3) level = 3;
+        else if (v < t2) level = 2;
+        else level = 1;
+      } else if (rule.type === 'intervals') {
+        level = 1;
+        for (const lv of [5, 4, 3, 2, 1]) {
+          const ranges = rule.levels[lv] || [];
+          const matched = ranges.some(r => {
+            const passMin = (r.min === null || r.min === '' || r.min === undefined) ? true : v >= Number(r.min);
+            const passMax = (r.max === null || r.max === '' || r.max === undefined) ? true : v <= Number(r.max);
+            return passMin && passMax;
+          });
+          if (matched) { level = lv; break; }
+        }
+      }
+      return { level, score: Number(levelScores[level] ?? 50), weather: LEVEL_META[level].code };
+    }
+
+    function computeViewSummary(view = 'combined') {
+      const cfg = state.config;
+      const autoList = state.indicators.filter(i => i.autoFetch);
+      const dimScores = {};
+
+      DIMENSIONS.forEach(d => {
+        const usItems = autoList.filter(i => i.dimension === d.id && i.region === 'US');
+        const twItems = autoList.filter(i => i.dimension === d.id && i.region === 'TW');
+        const avg = (arr) => arr.length ? arr.reduce((s, x) => s + x.score, 0) / arr.length : null;
+        const usAvg = avg(usItems);
+        const twAvg = avg(twItems);
+
+        if (view === 'us') {
+          dimScores[d.id] = Math.round(usAvg ?? 70);
+        } else if (view === 'tw') {
+          dimScores[d.id] = Math.round((twAvg !== null ? twAvg : usAvg) ?? 70);
+        } else {
+          if (usAvg !== null && twAvg !== null) {
+            dimScores[d.id] = Math.round(usAvg * (cfg.regionSplit.us / 100) + twAvg * (cfg.regionSplit.tw / 100));
+          } else {
+            dimScores[d.id] = Math.round((usAvg ?? twAvg) ?? 70);
+          }
+        }
+      });
+
+      const wSum = Object.values(cfg.dimWeights).reduce((a, b) => a + Number(b), 0) || 100;
+      let rawScore = 0;
+      DIMENSIONS.forEach(d => {
+        rawScore += dimScores[d.id] * (Number(cfg.dimWeights[d.id]) / wSum);
+      });
+      const rawRounded = Math.round(rawScore);
+      let finalScore = rawRounded;
+
+      // 4 條特報與熔斷規則
+      const imap = {};
+      state.indicators.forEach(i => { imap[i.id] = i; });
+      const cb = cfg.circuitBreakers;
+      const alerts = [];
+      let cappedBy = null;
+
+      if (cb.recession_storm.enabled) {
+        if ((imap.us_sahm?.value ?? 0) >= cb.recession_storm.sahmMax || (imap.us_hy_oas?.value ?? 0) >= cb.recession_storm.hyOasMax) {
+          alerts.push({ code: 'recession_storm', severity: 'storm', title: cb.recession_storm.title, detail: cb.recession_storm.detail });
+          if (finalScore > cb.recession_storm.capScore) {
+            finalScore = Number(cb.recession_storm.capScore);
+            cappedBy = '衰退颱風警報';
+          }
+        }
+      }
+
+      if (cb.inflation_heat.enabled) {
+        if ((imap.us_core_pce?.value ?? 0) >= cb.inflation_heat.pceMax && (imap.us_core_cpi?.value ?? 0) >= cb.inflation_heat.cpiMax) {
+          alerts.push({ code: 'inflation_heat', severity: 'heat', title: cb.inflation_heat.title, detail: cb.inflation_heat.detail });
+          if (finalScore > cb.inflation_heat.capScore) {
+            finalScore = Number(cb.inflation_heat.capScore);
+            cappedBy = '通膨高溫特報';
+          }
+        }
+      }
+
+      if (cb.market_wind.enabled) {
+        if ((imap.us_vix?.value ?? 0) >= cb.market_wind.vixMax || (imap.us_dxy_broad?.value ?? 0) >= cb.market_wind.dxyMax) {
+          alerts.push({ code: 'market_wind', severity: 'wind', title: cb.market_wind.title, detail: cb.market_wind.detail });
+        }
+      }
+
+      if (cb.yield_curve.enabled) {
+        if ((imap.us_t10y2y?.value ?? 0) < cb.yield_curve.t10y2yMin || state.t10y2yInvertedWithin180d) {
+          alerts.push({ code: 'yield_curve', severity: 'info', title: cb.yield_curve.title, detail: cb.yield_curve.detail });
+        }
+      }
+
+      const sortedTiers = [...cfg.weatherTiers].sort((a, b) => Number(b.minScore) - Number(a.minScore));
+      let tier = sortedTiers[sortedTiers.length - 1];
+      for (const t of sortedTiers) {
+        if (finalScore >= Number(t.minScore)) { tier = t; break; }
+      }
+
+      return { score: finalScore, rawScore: rawRounded, cappedBy, dimScores, tier, alerts };
+    }
+
+    // =========================================================================
+    // 6. SVG 視覺元素
+    // =========================================================================
+    function getWeatherSvg(code, sizeClass = 'w-20 h-20') {
+      if (code === 'sunny') {
+        return `<svg class="${sizeClass} animate-glow" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="14" fill="url(#sunG)"/>
+          <g stroke="#FBBF24" stroke-width="3" stroke-linecap="round">
+            <line x1="32" y1="6" x2="32" y2="12"/><line x1="32" y1="52" x2="32" y2="58"/>
+            <line x1="6" y1="32" x2="12" y2="32"/><line x1="52" y1="32" x2="58" y2="32"/>
+            <line x1="13.6" y1="13.6" x2="17.8" y2="17.8"/><line x1="46.2" y1="46.2" x2="50.4" y2="50.4"/>
+            <line x1="50.4" y1="13.6" x2="46.2" y2="17.8"/><line x1="17.8" y1="46.2" x2="13.6" y2="50.4"/>
+          </g>
+          <defs><linearGradient id="sunG" x1="18" y1="18" x2="46" y2="46"><stop stop-color="#FDE047"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs>
+        </svg>`;
+      }
+      if (code === 'cloudy') {
+        return `<svg class="${sizeClass} animate-float" viewBox="0 0 64 64" fill="none">
+          <path d="M16 42h30a11 11 0 001.5-21.88A14 14 0 0020.4 22.2 10 10 0 0016 42z" fill="#94A3B8" fill-opacity="0.9"/>
+          <line x1="18" y1="50" x2="46" y2="50" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (code === 'rain') {
+        return `<svg class="${sizeClass} animate-float" viewBox="0 0 64 64" fill="none">
+          <path d="M16 36h30a10 10 0 001.5-19.88A13 13 0 0022.4 18.2 9 9 0 0016 36z" fill="#818CF8"/>
+          <g stroke="#38BDF8" stroke-width="3" stroke-linecap="round">
+            <line x1="22" y1="43" x2="19" y2="53"/><line x1="32" y1="43" x2="29" y2="55"/><line x1="42" y1="43" x2="39" y2="53"/>
+          </g>
+        </svg>`;
+      }
+      if (code === 'storm') {
+        return `<svg class="${sizeClass} animate-float" viewBox="0 0 64 64" fill="none">
+          <path d="M16 35h30a10 10 0 001.5-19.88A13 13 0 0022.4 17.2 9 9 0 0016 35z" fill="#E11D48" fill-opacity="0.85"/>
+          <path d="M33 35l-6 12h6l-3 11 11-15h-6l4-8z" fill="#FBBF24"/>
+        </svg>`;
+      }
+      return `<svg class="${sizeClass} animate-float" viewBox="0 0 64 64" fill="none">
+        <circle cx="42" cy="22" r="10" fill="#FBBF24"/>
+        <path d="M16 44h28a10 10 0 001.5-19.88A13 13 0 0020.4 26.2 9 9 0 0016 44z" fill="url(#pcG)"/>
+        <defs><linearGradient id="pcG" x1="12" y1="20" x2="48" y2="46"><stop stop-color="#F8FAFC"/><stop offset="1" stop-color="#94A3B8"/></linearGradient></defs>
+      </svg>`;
+    }
+
+    function updateWeatherParticles(code) {
+      document.body.className = `weather-bg bg-weather-${code} min-h-screen pb-24 selection:bg-sky-500/30`;
+      const box = document.getElementById('weatherParticles');
+      if (code === 'rain' || code === 'storm') {
+        let html = '';
+        for (let i = 0; i < 16; i++) {
+          html += `<div class="rain-drop" style="left:${Math.random()*100}%; top:${Math.random()*25}%; animation-delay:${(Math.random()*1.1).toFixed(2)}s;"></div>`;
+        }
+        box.innerHTML = html;
+      } else {
+        box.innerHTML = '';
+      }
+    }
+
+    function renderRadarSvg(dimScores) {
+      const cx = 150, cy = 150, r = 95;
+      const getPt = (idx, ratio) => {
+        const a = (Math.PI * 2 * idx) / 5 - Math.PI / 2;
+        return [cx + r * ratio * Math.cos(a), cy + r * ratio * Math.sin(a)];
+      };
+      let grids = '';
+      [0.25, 0.5, 0.75, 1].forEach(lv => {
+        grids += `<polygon points="${DIMENSIONS.map((_, i) => getPt(i, lv).join(',')).join(' ')}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>`;
+      });
+      let axes = '', labels = '';
+      DIMENSIONS.forEach((d, i) => {
+        const [x, y] = getPt(i, 1);
+        axes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>`;
+        const [lx, ly] = getPt(i, 1.24);
+        labels += `<text x="${lx}" y="${ly}" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle" dominant-baseline="middle">${d.name}</text>`;
+      });
+      const pts = DIMENSIONS.map((d, i) => getPt(i, Math.max(0.12, (dimScores[d.id] || 50) / 100)));
+      const dots = pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>`).join('');
+      return `<svg viewBox="0 0 300 300" class="w-full h-full">
+        ${grids}${axes}
+        <polygon points="${pts.map(p => p.join(',')).join(' ')}" fill="rgba(56,189,248,0.24)" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round"/>
+        ${dots}${labels}
+      </svg>`;
+    }
+
+    function getLevelBadge(level, isManual = false) {
+      if (isManual) return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-indigo-500/20 text-indigo-300 border-indigo-400/30">手動參考</span>`;
+      const m = LEVEL_META[level] || LEVEL_META[3];
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${m.cls}">${m.icon} ${m.label}</span>`;
+    }
+
+    function getSourceMicroBadge(ind) {
+      if (!ind.autoFetch) return `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300">本機手動</span>`;
+      if (ind.region === 'US') return `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">FRED 自動</span>`;
+      return `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">台灣手動檔</span>`;
+    }
+
+    // =========================================================================
+    // 7. 主渲染管線
+    // =========================================================================
+    function recalculateAll() {
+      state.indicators.forEach(ind => {
+        if (ind.autoFetch) {
+          const rule = state.config.indicatorRules[ind.id];
+          const res = evaluateIndicatorByRule(ind.value, rule, state.config.levelScores);
+          ind.level = res.level;
+          ind.score = res.score;
+          ind.weather = res.weather;
+        } else {
+          ind.level = ind.value >= 50 ? 5 : 2;
+          ind.score = null;
+          ind.weather = ind.value >= 50 ? 'sunny' : 'rain';
+        }
+      });
+    }
+
+    function renderAll() {
+      recalculateAll();
+      renderHeaderAndBanners();
+      renderOverview();
+      renderIndicatorsList();
+      renderSimulator();
+      renderTwHelper();
+      renderCustomizerSubTab();
+      renderSchedule();
+    }
+
+    function renderHeaderAndBanners() {
+      const customized = isConfigCustomized();
+      const cb = document.getElementById('customBadgeHeader');
+      cb.classList.toggle('hidden', !customized);
+      cb.classList.toggle('inline-flex', customized);
+
+      const pill = document.getElementById('customStatusPill');
+      if (pill) {
+        pill.textContent = customized ? '✨ 已客製化' : '預設模式';
+        pill.className = customized
+          ? 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/30'
+          : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-white/10';
+      }
+
+      document.getElementById('simModeBanner').classList.toggle('hidden', !state.isSimulated);
+    }
+
+    function renderOverview() {
+      const summary = computeViewSummary(state.overviewRegion);
+      updateWeatherParticles(summary.tier.code);
+
+      document.getElementById('heroWeatherIcon').innerHTML = getWeatherSvg(summary.tier.code, 'w-20 h-20 sm:w-24 sm:h-24');
+      document.getElementById('heroWeatherTag').textContent = summary.tier.label.split('（')[0];
+      document.getElementById('heroWeatherLabel').textContent = summary.tier.label;
+      document.getElementById('heroWeatherHeadline').textContent = summary.tier.headline;
+      document.getElementById('heroAdviceText').textContent = summary.tier.advice;
+      document.getElementById('heroScore').textContent = summary.score;
+      document.getElementById('lastUpdatedLabel').textContent = state.lastSyncedAt
+        ? `同步於 ${formatTaipeiTime(state.lastSyncedAt)}`
+        : '內建示範基準';
+
+      const capBadge = document.getElementById('heroCapBadge');
+      const rawNote = document.getElementById('heroRawScoreNote');
+      if (summary.cappedBy) {
+        capBadge.textContent = `熔斷上限鎖定（${summary.cappedBy}）`;
+        capBadge.classList.remove('hidden');
+        rawNote.textContent = `未熔斷原始分數：${summary.rawScore}`;
+        rawNote.classList.remove('hidden');
+      } else {
+        capBadge.classList.add('hidden');
+        rawNote.classList.add('hidden');
+      }
+
+      const comb = state.overviewRegion === 'combined' ? summary : computeViewSummary('combined');
+      document.getElementById('simMiniIcon').innerHTML = getWeatherSvg(comb.tier.code, 'w-10 h-10');
+      document.getElementById('simMiniTitle').textContent = comb.tier.label;
+      document.getElementById('simMiniScore').textContent = comb.score;
+
+      const alertBox = document.getElementById('alertBannerContainer');
+      if (summary.alerts.length > 0) {
+        alertBox.classList.remove('hidden');
+        const sevStyles = {
+          storm: 'border-l-rose-500 bg-rose-950/35 text-rose-200',
+          heat: 'border-l-orange-500 bg-orange-950/35 text-orange-200',
+          wind: 'border-l-amber-400 bg-amber-950/30 text-amber-200',
+          info: 'border-l-sky-400 bg-sky-950/30 text-sky-200'
+        };
+        alertBox.innerHTML = summary.alerts.map(a => `
+          <div class="glass-card rounded-2xl p-3.5 border-l-4 ${sevStyles[a.severity] || sevStyles.info}">
+            <div class="text-xs font-bold mb-0.5">${a.title}</div>
+            <div class="text-xs opacity-90 leading-relaxed">${a.detail}</div>
+          </div>
+        `).join('');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
+      document.getElementById('radarNoteLabel').textContent =
+        state.overviewRegion === 'combined' ? `美 ${state.config.regionSplit.us}% / 台 ${state.config.regionSplit.tw}%`
+        : state.overviewRegion === 'us' ? '🇺🇸 美國 12 項指標'
+        : '🇹🇼 台灣 6 項（第 5 維度為全球外溢雷達）';
+      document.getElementById('radarChartContainer').innerHTML = renderRadarSvg(summary.dimScores);
+
+      document.getElementById('dimensionCardsGrid').innerHTML = DIMENSIONS.map(d => {
+        const sc = summary.dimScores[d.id];
+        const barColor = sc >= 80 ? 'bg-sky-400' : sc >= 65 ? 'bg-slate-300' : sc >= 50 ? 'bg-indigo-400' : sc >= 35 ? 'bg-amber-400' : 'bg-rose-500';
+        const spillNote = (state.overviewRegion === 'tw' && d.id === 'sentiment') ? '・全球外溢雷達' : '';
+        return `
+          <button onclick="jumpToDimension('${d.id}')" class="glass-sub hover:bg-slate-800/75 rounded-2xl p-4 text-left transition group border border-white/10">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">${d.icon}</span>
+                <div>
+                  <div class="text-sm font-bold text-white group-hover:text-sky-300 transition">${d.name}</div>
+                  <div class="text-[11px] text-slate-400">${d.sub}${spillNote}</div>
+                </div>
+              </div>
+              <div class="text-xl font-bold font-mono tabular-nums text-white">${sc}</div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-2">
+              <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width:${sc}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>權重 ${state.config.dimWeights[d.id]}%</span>
+              <span class="text-sky-400/80 group-hover:text-sky-300">查看指標 →</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderIndicatorsList() {
+      document.getElementById('dimensionFilterTabs').innerHTML = [{ id: 'ALL', name: '全部維度' }, ...DIMENSIONS].map(d => {
+        const active = state.filterDimension === d.id;
+        return `<button onclick="setFilterDimension('${d.id}')" class="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium transition ${active ? 'bg-sky-500 text-white shadow' : 'bg-slate-900/60 text-slate-400 hover:text-white border border-white/10'}">${d.icon ? d.icon + ' ' : ''}${d.name}</button>`;
+      }).join('');
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.indicators.filter(ind => {
+        if (state.filterRegion !== 'ALL' && ind.region !== state.filterRegion) return false;
+        if (state.filterDimension !== 'ALL' && ind.dimension !== state.filterDimension) return false;
+        if (state.onlyAlert && (!ind.autoFetch || ind.level > 3)) return false;
+        if (q && !`${ind.name} ${ind.id} ${ind.source}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('indicatorCountLabel').textContent = `顯示 ${filtered.length} / ${state.indicators.length} 項指標`;
+      if (!filtered.length) {
+        document.getElementById('indicatorsGrid').innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-slate-400 text-sm">找不到符合條件的指標</div>`;
+        return;
+      }
+
+      document.getElementById('indicatorsGrid').innerHTML = filtered.map(ind => {
+        const diff = +(ind.value - ind.prevValue).toFixed(2);
+        const arrow = diff > 0 ? '▲' : diff < 0 ? '▼' : '—';
+        const diffCls = diff > 0 ? 'text-amber-300' : diff < 0 ? 'text-sky-300' : 'text-slate-400';
+        const hasNote = Boolean(state.config.userNotes[ind.id]?.trim());
+        return `
+          <div onclick="openIndicatorModal('${ind.id}')" class="glass-sub hover:bg-slate-800/80 rounded-2xl p-4 cursor-pointer transition border border-white/10 hover:border-sky-400/40 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-1 mb-1">
+                  <span class="text-xs">${ind.region === 'US' ? '🇺🇸' : '🇹🇼'}</span>
+                  ${getSourceMicroBadge(ind)}
+                  ${ind.stale ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">沿用前值</span>' : ''}
+                  ${hasNote ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300">📝</span>' : ''}
+                </div>
+                <h4 class="text-sm font-bold text-white leading-snug">${ind.name}</h4>
+              </div>
+              ${getLevelBadge(ind.level, !ind.autoFetch)}
+            </div>
+            <div class="flex items-end justify-between">
+              <div>
+                <div class="text-2xl font-bold font-mono tabular-nums text-white leading-none">
+                  ${ind.value}<span class="text-xs font-normal text-slate-400 ml-0.5">${ind.unit}</span>
+                </div>
+                <div class="text-[11px] font-mono tabular-nums mt-1 ${diffCls}">
+                  ${arrow} ${Math.abs(diff)} <span class="text-slate-500">vs 前期 ${ind.prevValue}</span>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] font-mono text-slate-500">${ind.period}</div>
+                ${ind.autoFetch ? `<div class="text-xs font-mono font-bold text-sky-400 mt-0.5">${ind.score} 分</div>` : `<div class="text-[10px] text-indigo-300 mt-0.5">不計分</div>`}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSimulator() {
+      const toggle = document.getElementById('simInverted180dToggle');
+      const label = document.getElementById('simInverted180dLabel');
+      if (toggle && label) {
+        toggle.checked = state.t10y2yInvertedWithin180d;
+        label.textContent = state.t10y2yInvertedWithin180d ? '是（觸發觀察）' : '否';
+      }
+
+      const manuals = state.indicators.filter(i => !i.autoFetch);
+      document.getElementById('manualEntryContainer').innerHTML = manuals.map(ind => `
+        <div class="p-3.5 rounded-xl bg-slate-900/70 border border-white/10 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-white">${ind.region === 'US' ? '🇺🇸' : '🇹🇼'} ${ind.name}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">榮枯線 50.0｜目前 ${ind.value >= 50 ? '擴張' : '收縮'}</div>
+          </div>
+          <input type="number" step="${ind.step}" min="${ind.min}" max="${ind.max}" value="${ind.value}"
+            onchange="updateManualIndicator('${ind.id}', this.value)"
+            class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-indigo-400/40 text-right font-mono font-bold text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+      `).join('');
+
+      const autos = state.indicators.filter(i => i.autoFetch);
+      document.getElementById('simulatorSlidersContainer').innerHTML = autos.map(ind => {
+        const liveVal = state.liveBaselineValues[ind.id] ?? ind.value;
+        return `
+          <div id="sim-card-${ind.id}" class="glass-sub rounded-2xl p-3.5 border border-white/10">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="text-xs font-bold text-white truncate">${ind.region === 'US' ? '🇺🇸' : '🇹🇼'} ${ind.name}</div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                ${getLevelBadge(ind.level)}
+                <span class="font-mono font-bold tabular-nums text-sm text-sky-300 w-16 text-right">${ind.value}${ind.unit}</span>
+              </div>
+            </div>
+            <input type="range" min="${ind.min}" max="${ind.max}" step="${ind.step}" value="${ind.value}"
+              oninput="updateSimIndicator('${ind.id}', this.value)" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+              <span>${ind.min}</span>
+              <span>實測 ${liveVal}${ind.unit}</span>
+              <span>${ind.max}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 台灣 6 項月度更新小幫手渲染
+    function renderTwHelper() {
+      const twItems = state.indicators.filter(i => i.autoFetch && i.region === 'TW');
+      document.getElementById('twHelperInputs').innerHTML = twItems.map(ind => {
+        const d = state.twHelperDraft[ind.id] || { value: ind.value, prev_value: ind.prevValue, period: ind.period };
+        return `
+          <div class="p-3 rounded-xl bg-slate-900/75 border border-white/10 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">${ind.name}</span>
+              <span class="text-[10px] font-mono text-emerald-400">${ind.id}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400">最新值 (${ind.unit})</label>
+                <input type="number" step="${ind.step}" value="${d.value}"
+                  oninput="updateTwHelperField('${ind.id}', 'value', Number(this.value))"
+                  class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-800 border border-white/15 font-mono text-xs text-white" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">前期值</label>
+                <input type="number" step="${ind.step}" value="${d.prev_value}"
+                  oninput="updateTwHelperField('${ind.id}', 'prev_value', Number(this.value))"
+                  class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-800 border border-white/15 font-mono text-xs text-slate-300" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">期別</label>
+                <input type="text" value="${escapeHtml(d.period)}"
+                  oninput="updateTwHelperField('${ind.id}', 'period', this.value)"
+                  class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-800 border border-white/15 font-mono text-xs text-sky-300" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('twHelperPreview').textContent = JSON.stringify(state.twHelperDraft, null, 2);
+    }
+
+    function updateTwHelperField(id, field, val) {
+      if (!state.twHelperDraft[id]) state.twHelperDraft[id] = {};
+      state.twHelperDraft[id][field] = val;
+      document.getElementById('twHelperPreview').textContent = JSON.stringify(state.twHelperDraft, null, 2);
+    }
+
+    function toggleTwHelper() {
+      state.twHelperOpen = !state.twHelperOpen;
+      document.getElementById('twHelperBody').classList.toggle('hidden', !state.twHelperOpen);
+      document.getElementById('twHelperArrow').style.transform = state.twHelperOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+
+    function openTwHelperDirect() {
+      switchTab('simulator');
+      if (!state.twHelperOpen) toggleTwHelper();
+    }
+
+    // =========================================================================
+    // 8. 分頁 4：評論微調工作台 (A / B / C / D)
+    // =========================================================================
+    function renderCustomizerSubTab() {
+      const box = document.getElementById('customizerSubContent');
+      const tab = state.customSubTab;
+
+      if (tab === 'tiers') {
+        box.innerHTML = `
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-xs font-bold text-slate-300 mb-2.5">🎭 一鍵套用評論風格預設</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              ${Object.entries(COMMENT_PRESETS).map(([k, p]) => `
+                <button onclick="applyCommentPreset('${k}')" class="p-3 rounded-xl bg-slate-900/70 hover:bg-sky-500/15 border border-white/10 hover:border-sky-400/40 text-left transition">
+                  <div class="text-xs font-bold text-white">${p.name}</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5 truncate">${p.tiers.partly_cloudy.advice}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${state.config.weatherTiers.map((t, idx) => `
+              <div class="glass-card rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-sky-300 font-mono">${t.code}</span>
+                    <span class="text-xs text-slate-400">等級 ${5 - idx}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <label class="text-xs text-slate-400">最低分數切點 &ge;</label>
+                    <input type="number" min="0" max="100" value="${t.minScore}" ${t.code === 'storm' ? 'disabled' : ''}
+                      onchange="updateTierField(${idx}, 'minScore', Number(this.value))"
+                      class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-right font-mono text-xs text-white disabled:opacity-40" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">天氣稱呼</label>
+                    <input type="text" value="${escapeHtml(t.label)}" oninput="updateTierField(${idx}, 'label', this.value)"
+                      class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white focus:outline-none focus:border-sky-400" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">氣象短評標題</label>
+                    <input type="text" value="${escapeHtml(t.headline)}" oninput="updateTierField(${idx}, 'headline', this.value)"
+                      class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white focus:outline-none focus:border-sky-400" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">資產配置直覺提示</label>
+                  <textarea rows="2" oninput="updateTierField(${idx}, 'advice', this.value)"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-sky-400">${escapeHtml(t.advice)}</textarea>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (tab === 'weights') {
+        const wSum = Object.values(state.config.dimWeights).reduce((a, b) => a + Number(b), 0);
+        box.innerHTML = `
+          <div class="glass-card rounded-2xl p-4 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-white">五維度權重分配</h3>
+                <p class="text-[11px] text-slate-400">目前總和：<span class="font-mono font-bold ${wSum === 100 ? 'text-emerald-400' : 'text-amber-300'}">${wSum}%</span></p>
+              </div>
+              <button onclick="normalizeDimWeights()" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-medium">
+                自動歸一化至 100%
+              </button>
+            </div>
+            <div class="space-y-3">
+              ${DIMENSIONS.map(d => `
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-200">${d.icon} ${d.name}（${d.sub}）</span>
+                    <span class="font-mono font-bold text-sky-300">${state.config.dimWeights[d.id]}%</span>
+                  </div>
+                  <input type="range" min="0" max="60" step="1" value="${state.config.dimWeights[d.id]}"
+                    oninput="updateDimWeight('${d.id}', Number(this.value))" class="w-full" />
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-card rounded-2xl p-4 space-y-3">
+              <h3 class="text-sm font-bold text-white">台美綜合視角比例</h3>
+              <div class="flex justify-between text-xs font-mono">
+                <span class="text-sky-300">🇺🇸 美國 ${state.config.regionSplit.us}%</span>
+                <span class="text-emerald-300">🇹🇼 台灣 ${state.config.regionSplit.tw}%</span>
+              </div>
+              <input type="range" min="20" max="90" step="5" value="${state.config.regionSplit.us}"
+                oninput="updateRegionSplit(Number(this.value))" class="w-full" />
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 space-y-2.5">
+              <h3 class="text-sm font-bold text-white">五級單項代表配分</h3>
+              <div class="grid grid-cols-5 gap-2">
+                ${[5, 4, 3, 2, 1].map(lv => `
+                  <div class="text-center">
+                    <div class="text-xs mb-1">${LEVEL_META[lv].icon} ${LEVEL_META[lv].label}</div>
+                    <input type="number" min="0" max="100" value="${state.config.levelScores[lv]}"
+                      onchange="updateLevelScore(${lv}, Number(this.value))"
+                      class="w-full px-1.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-center font-mono text-xs text-white" />
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (tab === 'breakers') {
+        const cb = state.config.circuitBreakers;
+        box.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass-card rounded-2xl p-4 space-y-3 border-t-2 border-t-rose-500">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-rose-300">1. 衰退颱風警報（強制熔斷）</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
+                  <input type="checkbox" ${cb.recession_storm.enabled ? 'checked' : ''} onchange="updateBreaker('recession_storm', 'enabled', this.checked)" class="accent-rose-500" /> 啟用
+                </label>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div><label class="text-[10px] text-slate-400">薩姆規則 &ge;</label><input type="number" step="0.05" value="${cb.recession_storm.sahmMax}" onchange="updateBreaker('recession_storm','sahmMax',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+                <div><label class="text-[10px] text-slate-400">高收債利差 &ge;%</label><input type="number" step="0.1" value="${cb.recession_storm.hyOasMax}" onchange="updateBreaker('recession_storm','hyOasMax',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+                <div><label class="text-[10px] text-slate-400">強制分數上限</label><input type="number" min="0" max="100" value="${cb.recession_storm.capScore}" onchange="updateBreaker('recession_storm','capScore',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+              </div>
+              <input type="text" value="${escapeHtml(cb.recession_storm.title)}" oninput="updateBreaker('recession_storm','title',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white" />
+              <textarea rows="2" oninput="updateBreaker('recession_storm','detail',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-300">${escapeHtml(cb.recession_storm.detail)}</textarea>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 space-y-3 border-t-2 border-t-orange-500">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-orange-300">2. 通膨高溫特報（強制熔斷）</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
+                  <input type="checkbox" ${cb.inflation_heat.enabled ? 'checked' : ''} onchange="updateBreaker('inflation_heat', 'enabled', this.checked)" class="accent-orange-500" /> 啟用
+                </label>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div><label class="text-[10px] text-slate-400">核心 PCE &ge;%</label><input type="number" step="0.1" value="${cb.inflation_heat.pceMax}" onchange="updateBreaker('inflation_heat','pceMax',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+                <div><label class="text-[10px] text-slate-400">核心 CPI &ge;%</label><input type="number" step="0.1" value="${cb.inflation_heat.cpiMax}" onchange="updateBreaker('inflation_heat','cpiMax',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+                <div><label class="text-[10px] text-slate-400">強制分數上限</label><input type="number" min="0" max="100" value="${cb.inflation_heat.capScore}" onchange="updateBreaker('inflation_heat','capScore',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+              </div>
+              <input type="text" value="${escapeHtml(cb.inflation_heat.title)}" oninput="updateBreaker('inflation_heat','title',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white" />
+              <textarea rows="2" oninput="updateBreaker('inflation_heat','detail',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-300">${escapeHtml(cb.inflation_heat.detail)}</textarea>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 space-y-3 border-t-2 border-t-amber-400">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-amber-300">3. 市場強風特報（警示）</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
+                  <input type="checkbox" ${cb.market_wind.enabled ? 'checked' : ''} onchange="updateBreaker('market_wind', 'enabled', this.checked)" class="accent-amber-400" /> 啟用
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div><label class="text-[10px] text-slate-400">VIX 恐慌 &ge;</label><input type="number" step="1" value="${cb.market_wind.vixMax}" onchange="updateBreaker('market_wind','vixMax',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+                <div><label class="text-[10px] text-slate-400">美元乖離 &ge;%</label><input type="number" step="0.5" value="${cb.market_wind.dxyMax}" onchange="updateBreaker('market_wind','dxyMax',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" /></div>
+              </div>
+              <input type="text" value="${escapeHtml(cb.market_wind.title)}" oninput="updateBreaker('market_wind','title',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white" />
+              <textarea rows="2" oninput="updateBreaker('market_wind','detail',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-300">${escapeHtml(cb.market_wind.detail)}</textarea>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 space-y-3 border-t-2 border-t-sky-400">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-sky-300">4. 氣壓反轉觀察（殖利率倒掛）</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
+                  <input type="checkbox" ${cb.yield_curve.enabled ? 'checked' : ''} onchange="updateBreaker('yield_curve', 'enabled', this.checked)" class="accent-sky-400" /> 啟用
+                </label>
+              </div>
+              <div class="text-xs">
+                <label class="text-[10px] text-slate-400">美債 10Y-2Y 利差低於（%）或 180 天內曾倒掛觸發</label>
+                <input type="number" step="0.05" value="${cb.yield_curve.t10y2yMin}" onchange="updateBreaker('yield_curve','t10y2yMin',Number(this.value))" class="w-full mt-0.5 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono text-white" />
+              </div>
+              <input type="text" value="${escapeHtml(cb.yield_curve.title)}" oninput="updateBreaker('yield_curve','title',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white" />
+              <textarea rows="2" oninput="updateBreaker('yield_curve','detail',this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-300">${escapeHtml(cb.yield_curve.detail)}</textarea>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // D. 單一指標門檻與筆記
+      const autos = state.indicators.filter(i => i.autoFetch);
+      const selInd = autos.find(i => i.id === state.selectedRuleIndicatorId) || autos[0];
+      const rule = state.config.indicatorRules[selInd.id];
+      const note = state.config.userNotes[selInd.id] || '';
+
+      let ruleEditorHtml = '';
+      if (rule.type === 'higher_better' || rule.type === 'lower_better') {
+        const op = rule.type === 'higher_better' ? '&ge;' : '&lt;';
+        const labels = ['☀️ 晴朗 (Lv5)', '⛅ 多雲 (Lv4)', '🌥️ 陰天 (Lv3)', '🌧️ 陣雨 (Lv2)'];
+        ruleEditorHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            ${[0, 1, 2, 3].map(idx => `
+              <div class="p-2.5 rounded-xl bg-slate-900/70 border border-white/10">
+                <div class="text-[11px] text-slate-300 mb-1">${labels[idx]} (${op})</div>
+                <input type="number" step="${selInd.step}" value="${rule.thresholds[idx]}"
+                  onchange="updateSingleThreshold('${selInd.id}', ${idx}, Number(this.value))"
+                  class="w-full px-2 py-1 rounded-lg bg-slate-800 border border-white/15 font-mono text-xs text-white" />
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        ruleEditorHtml = `
+          <div class="space-y-2">
+            ${[5, 4, 3, 2, 1].map(lv => {
+              const ranges = rule.levels[lv] || [];
+              return `
+                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="text-xs font-bold w-28">${LEVEL_META[lv].icon} ${LEVEL_META[lv].label} (Lv${lv})</div>
+                  <div class="flex-1 flex flex-wrap items-center gap-2">
+                    ${ranges.map((r, rIdx) => `
+                      <div class="inline-flex items-center gap-1 bg-slate-800/90 px-2 py-1 rounded-lg border border-white/10">
+                        <input type="number" step="${selInd.step}" placeholder="-∞" value="${r.min ?? ''}"
+                          onchange="updateIntervalBound('${selInd.id}', ${lv}, ${rIdx}, 'min', this.value)"
+                          class="w-16 bg-transparent text-right font-mono text-xs text-sky-300 focus:outline-none" />
+                        <span class="text-slate-500 text-xs">~</span>
+                        <input type="number" step="${selInd.step}" placeholder="+∞" value="${r.max ?? ''}"
+                          onchange="updateIntervalBound('${selInd.id}', ${lv}, ${rIdx}, 'max', this.value)"
+                          class="w-16 bg-transparent text-left font-mono text-xs text-sky-300 focus:outline-none" />
+                      </div>
+                    `).join('<span class="text-[11px] text-slate-500">或</span>')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      box.innerHTML = `
+        <div class="glass-card rounded-2xl p-4 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex-1">
+              <label class="block text-[11px] text-slate-400 mb-1">選擇指標（18 項核心指標）</label>
+              <select onchange="selectRuleIndicator(this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm text-white focus:outline-none focus:border-sky-400">
+                ${autos.map(i => `<option value="${i.id}" ${i.id === selInd.id ? 'selected' : ''}>${i.region === 'US' ? '🇺🇸' : '🇹🇼'} ${i.name} (${i.id})</option>`).join('')}
+              </select>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/80 border border-white/10 flex items-center gap-3">
+              <div>
+                <div class="text-[10px] text-slate-400">目前數值</div>
+                <div class="text-base font-mono font-bold text-white">${selInd.value}${selInd.unit}</div>
+              </div>
+              <div class="h-7 w-px bg-white/10"></div>
+              <div>
+                <div class="text-[10px] text-slate-400">即時判定</div>
+                <div class="flex items-center gap-1.5 mt-0.5">${getLevelBadge(selInd.level)} <span class="font-mono text-xs text-sky-300">${selInd.score}分</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="text-xs font-bold text-slate-200">五級氣象門檻邊界微調</div>
+            ${ruleEditorHtml}
+          </div>
+
+          <div class="pt-3 border-t border-white/10">
+            <label class="block text-xs font-bold text-fuchsia-300 mb-1.5">📝 個人專屬解讀筆記（同步顯示於指標抽屜）</label>
+            <textarea rows="3" placeholder="記錄您對這個指標的觀察心得或操作紀律..."
+              oninput="updateUserNote('${selInd.id}', this.value)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-fuchsia-400/30 text-xs text-white focus:outline-none focus:border-fuchsia-400">${escapeHtml(note)}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSchedule() {
+      const list = state.scheduleRegion === 'ALL'
+        ? SCHEDULE_ITEMS
+        : SCHEDULE_ITEMS.filter(i => i.region === state.scheduleRegion);
+      const groups = {};
+      list.forEach(item => { (groups[item.period] = groups[item.period] || []).push(item); });
+
+      document.getElementById('scheduleTimeline').innerHTML = Object.entries(groups).map(([period, items]) => `
+        <div class="pl-9 relative">
+          <div class="w-3 h-3 rounded-full bg-sky-400 ring-4 ring-sky-500/20 absolute left-[10px] top-1"></div>
+          <h3 class="text-xs font-bold text-sky-300 tracking-wider mb-2">${period}</h3>
+          <div class="space-y-2">
+            ${items.map(it => `
+              <div class="p-3 rounded-xl bg-slate-900/60 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">${it.day}</span>
+                  <span class="text-sm font-bold text-white">${it.region === 'US' ? '🇺🇸' : '🇹🇼'} ${it.title}</span>
+                </div>
+                <span class="text-xs text-slate-400">${it.note}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 9. 指標百科抽屜與 JSON 匯出/匯入
+    // =========================================================================
+    function formatRuleSummary(rule, unit) {
+      if (!rule) return '手動參考指標（不參與 18 項自動計分）';
+      if (rule.type === 'higher_better') {
+        const [a, b, c, d] = rule.thresholds;
+        return `☀️ ≥${a}${unit} ｜ ⛅ ≥${b}${unit} ｜ 🌥️ ≥${c}${unit} ｜ 🌧️ ≥${d}${unit} ｜ ⛈️ <${d}${unit}`;
+      }
+      if (rule.type === 'lower_better') {
+        const [a, b, c, d] = rule.thresholds;
+        return `☀️ <${a}${unit} ｜ ⛅ <${b}${unit} ｜ 🌥️ <${c}${unit} ｜ 🌧️ <${d}${unit} ｜ ⛈️ ≥${d}${unit}`;
+      }
+      return [5, 4, 3, 2, 1].map(lv => {
+        const str = (rule.levels[lv] || []).map(r => `${r.min ?? '-∞'}~${r.max ?? '+∞'}`).join(' 或 ');
+        return `${LEVEL_META[lv].icon} ${str}`;
+      }).join(' ｜ ');
+    }
+
+    function openIndicatorModal(id) {
+      const ind = state.indicators.find(i => i.id === id);
+      if (!ind) return;
+      const rule = state.config.indicatorRules[ind.id];
+      const note = state.config.userNotes[ind.id] || '';
+      const dimObj = DIMENSIONS.find(d => d.id === ind.dimension);
+
+      document.getElementById('indicatorModalContent').innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">${ind.region === 'US' ? '🇺🇸 美國' : '🇹🇼 台灣'}・${dimObj.name}</span>
+              ${getLevelBadge(ind.level, !ind.autoFetch)}
+              ${ind.stale ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">沿用前值</span>' : ''}
+            </div>
+            <h3 class="text-xl font-bold text-white">${ind.name}</h3>
+            <p class="text-[11px] font-mono text-slate-400 mt-0.5">${ind.source}｜${ind.releaseFreq}</p>
+          </div>
+          <button onclick="closeModal('indicatorModal')" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white">✕</button>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-900/75 border border-white/10 mb-4 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400">最新觀測數值（${ind.period}）</div>
+            <div class="text-3xl font-bold font-mono tabular-nums text-white">${ind.value}<span class="text-sm text-slate-400 ml-1">${ind.unit}</span></div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">前期數值</div>
+            <div class="text-base font-mono text-slate-300">${ind.prevValue}${ind.unit}</div>
+            ${ind.autoFetch ? `<div class="text-xs font-mono font-bold text-sky-400 mt-0.5">單項健康分：${ind.score}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <h4 class="text-xs font-bold text-sky-300 mb-1">📖 指標意義</h4>
+          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${ind.summary}</p>
+        </div>
+
+        <div class="mb-4">
+          <h4 class="text-xs font-bold text-slate-300 mb-1.5">📏 五級門檻區間總覽</h4>
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-white/10 text-[11px] font-mono text-slate-300 leading-relaxed">
+            ${formatRuleSummary(rule, ind.unit)}
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <h4 class="text-xs font-bold text-slate-300 mb-2">⚡ 台美股・債・匯連動解讀</h4>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-white/10"><div class="text-[11px] font-bold text-emerald-400 mb-1">股市</div><p class="text-[11px] text-slate-300">${ind.impact.stock}</p></div>
+            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-white/10"><div class="text-[11px] font-bold text-sky-400 mb-1">債市</div><p class="text-[11px] text-slate-300">${ind.impact.bond}</p></div>
+            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-white/10"><div class="text-[11px] font-bold text-amber-400 mb-1">匯市</div><p class="text-[11px] text-slate-300">${ind.impact.fx}</p></div>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold text-fuchsia-300 mb-1.5">📝 個人解讀筆記（即時自動儲存）</label>
+          <textarea rows="2" placeholder="記錄您對這個指標的觀察心得或操作紀律..."
+            oninput="updateUserNote('${ind.id}', this.value)"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-fuchsia-400/30 text-xs text-white focus:outline-none focus:border-fuchsia-400">${escapeHtml(note)}</textarea>
+        </div>
+
+        ${ind.autoFetch ? `
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="jumpToSimulator('${ind.id}')" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition">🎛️ 前往滑桿模擬</button>
+            <button onclick="jumpToRuleEditor('${ind.id}')" class="py-2.5 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border border-fuchsia-400/30 text-fuchsia-200 text-xs font-bold transition">✏️ 微調此指標門檻</button>
+          </div>
+        ` : ''}
+      `;
+
+      const modal = document.getElementById('indicatorModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openMacroJsonModal() {
+      const comb = computeViewSummary('combined');
+      const us = computeViewSummary('us');
+      const tw = computeViewSummary('tw');
+      const autos = state.indicators.filter(i => i.autoFetch);
+      const payload = {
+        schema_version: '1.0',
+        updated_at: new Date().toISOString(),
+        meta: {
+          t10y2y_inverted_within_180d: state.t10y2yInvertedWithin180d,
+          stale_count: autos.filter(i => i.stale).length,
+          total_indicators: autos.length
+        },
+        views: {
+          combined: { score: comb.score, raw_score: comb.rawScore, weather_code: comb.tier.code, label: comb.tier.label, dimensions: comb.dimScores },
+          us: { score: us.score, raw_score: us.rawScore, weather_code: us.tier.code, label: us.tier.label, dimensions: us.dimScores },
+          tw: { score: tw.score, raw_score: tw.rawScore, weather_code: tw.tier.code, label: tw.tier.label, dimensions: tw.dimScores }
+        },
+        alerts: comb.alerts,
+        indicators: autos.map(i => ({
+          id: i.id, region: i.region, dimension: i.dimension,
+          value: i.value, prev_value: i.prevValue, unit: i.unit, period: i.period,
+          score: i.score, level: i.level, weather: i.weather, source: i.source, stale: i.stale
+        }))
+      };
+      document.getElementById('macroJsonCode').textContent = JSON.stringify(payload, null, 2);
+      const m = document.getElementById('macroJsonModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function openConfigModal() {
+      document.getElementById('configJsonTextarea').value = JSON.stringify(state.config, null, 2);
+      const m = document.getElementById('configModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function applyConfigFromTextarea() {
+      try {
+        const parsed = JSON.parse(document.getElementById('configJsonTextarea').value);
+        if (!parsed.weatherTiers || !parsed.dimWeights) throw new Error('格式不符');
+        state.config = { ...deepClone(DEFAULT_CONFIG), ...parsed };
+        saveConfig();
+        renderAll();
+        closeModal('configModal');
+        showToast('已成功匯入客製化設定！');
+      } catch (e) {
+        showToast('JSON 格式錯誤，請檢查內容後重試');
+      }
+    }
+
+    function handleConfigFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('configJsonTextarea').value = ev.target.result;
+        applyConfigFromTextarea();
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 10. 互動與微調操作函式
+    // =========================================================================
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl transition ${active ? 'text-sky-400 bg-sky-500/15' : 'text-slate-400 hover:text-white'}`;
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openCustomizerAt(subTab) {
+      state.customSubTab = subTab;
+      switchTab('customizer');
+      setCustomSubTab(subTab);
+    }
+
+    function setCustomSubTab(sub) {
+      state.customSubTab = sub;
+      document.querySelectorAll('.csub-btn').forEach(btn => {
+        const active = btn.dataset.csub === sub;
+        btn.className = `csub-btn flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${active ? 'bg-sky-500 text-white shadow' : 'bg-slate-900/70 text-slate-400 hover:text-white border border-white/10'}`;
+      });
+      renderCustomizerSubTab();
+    }
+
+    function setOverviewRegion(r) {
+      state.overviewRegion = r;
+      document.querySelectorAll('.oregion-btn').forEach(btn => {
+        const active = btn.dataset.oregion === r;
+        btn.className = `oregion-btn px-3 py-1 rounded-xl text-xs font-medium transition ${active ? 'bg-sky-500 text-white shadow' : 'text-slate-400 hover:text-white'}`;
+      });
+      renderOverview();
+    }
+
+    function setFilterRegion(r) {
+      state.filterRegion = r;
+      document.querySelectorAll('.fregion-btn').forEach(btn => {
+        const active = btn.dataset.fregion === r;
+        btn.className = `fregion-btn px-2.5 py-1 rounded-lg text-xs font-medium transition ${active ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'}`;
+      });
+      renderIndicatorsList();
+    }
+
+    function setFilterDimension(d) {
+      state.filterDimension = d;
+      renderIndicatorsList();
+    }
+
+    function setScheduleRegion(r) {
+      state.scheduleRegion = r;
+      document.querySelectorAll('.sregion-btn').forEach(btn => {
+        const active = btn.dataset.sregion === r;
+        btn.className = `sregion-btn px-2.5 py-1 rounded-lg text-xs font-medium transition ${active ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'}`;
+      });
+      renderSchedule();
+    }
+
+    function jumpToDimension(dim) {
+      state.filterDimension = dim;
+      switchTab('indicators');
+      renderIndicatorsList();
+    }
+
+    function jumpToSimulator(id) {
+      closeModal('indicatorModal');
+      switchTab('simulator');
+      setTimeout(() => {
+        const el = document.getElementById(`sim-card-${id}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-2', 'ring-sky-400');
+          setTimeout(() => el.classList.remove('ring-2', 'ring-sky-400'), 1600);
+        }
+      }, 140);
+    }
+
+    function jumpToRuleEditor(id) {
+      closeModal('indicatorModal');
+      state.selectedRuleIndicatorId = id;
+      openCustomizerAt('thresholds');
+    }
+
+    function applyCommentPreset(key) {
+      const preset = COMMENT_PRESETS[key];
+      if (!preset) return;
+      state.config.weatherTiers.forEach(t => {
+        if (preset.tiers[t.code]) {
+          t.label = preset.tiers[t.code].label;
+          t.headline = preset.tiers[t.code].headline;
+          t.advice = preset.tiers[t.code].advice;
+        }
+      });
+      saveConfig();
+      renderAll();
+      showToast(`已套用「${preset.name}」評論風格`);
+    }
+
+    function updateTierField(idx, field, val) {
+      state.config.weatherTiers[idx][field] = val;
+      saveConfig();
+      renderHeaderAndBanners();
+      renderOverview();
+    }
+
+    function updateDimWeight(dimId, val) {
+      state.config.dimWeights[dimId] = val;
+      saveConfig();
+      renderAll();
+    }
+
+    function normalizeDimWeights() {
+      const sum = Object.values(state.config.dimWeights).reduce((a, b) => a + Number(b), 0);
+      if (sum <= 0) {
+        state.config.dimWeights = { ...DEFAULT_CONFIG.dimWeights };
+      } else {
+        let acc = 0;
+        DIMENSIONS.forEach((d, i) => {
+          if (i === DIMENSIONS.length - 1) {
+            state.config.dimWeights[d.id] = Math.max(0, 100 - acc);
+          } else {
+            const v = Math.round((state.config.dimWeights[d.id] / sum) * 100);
+            state.config.dimWeights[d.id] = v;
+            acc += v;
+          }
+        });
+      }
+      saveConfig();
+      renderAll();
+      showToast('已自動歸一化五維度權重總和為 100%');
+    }
+
+    function updateRegionSplit(usVal) {
+      state.config.regionSplit = { us: usVal, tw: 100 - usVal };
+      saveConfig();
+      renderAll();
+    }
+
+    function updateLevelScore(lv, val) {
+      state.config.levelScores[lv] = Math.min(100, Math.max(0, val));
+      saveConfig();
+      renderAll();
+    }
+
+    function updateBreaker(key, field, val) {
+      state.config.circuitBreakers[key][field] = val;
+      saveConfig();
+      renderHeaderAndBanners();
+      renderOverview();
+    }
+
+    function selectRuleIndicator(id) {
+      state.selectedRuleIndicatorId = id;
+      renderCustomizerSubTab();
+    }
+
+    function updateSingleThreshold(indId, idx, val) {
+      state.config.indicatorRules[indId].thresholds[idx] = val;
+      saveConfig();
+      renderAll();
+    }
+
+    function updateIntervalBound(indId, lv, rIdx, bound, raw) {
+      state.config.indicatorRules[indId].levels[lv][rIdx][bound] = raw === '' ? null : Number(raw);
+      saveConfig();
+      renderAll();
+    }
+
+    function updateUserNote(indId, text) {
+      state.config.userNotes[indId] = text;
+      saveConfig();
+      renderHeaderAndBanners();
+      renderIndicatorsList();
+    }
+
+    function requestResetConfig() {
+      const m = document.getElementById('resetConfirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function confirmResetConfig() {
+      state.config = deepClone(DEFAULT_CONFIG);
+      localStorage.removeItem(STORAGE_CONFIG_KEY);
+      closeModal('resetConfirmModal');
+      renderAll();
+      showToast('已全部還原為預設評論與規則');
+    }
+
+    function updateManualIndicator(id, raw) {
+      const ind = state.indicators.find(i => i.id === id);
+      const val = parseFloat(raw);
+      if (!ind || isNaN(val)) return;
+      ind.value = val;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_MANUAL_KEY) || '{}');
+        saved[id] = val;
+        localStorage.setItem(STORAGE_MANUAL_KEY, JSON.stringify(saved));
+      } catch (e) {}
+      renderAll();
+      showToast(`已儲存本機 PMI ${ind.name}：${val}`);
+    }
+
+    function updateSimIndicator(id, raw) {
+      const ind = state.indicators.find(i => i.id === id);
+      if (!ind) return;
+      ind.value = parseFloat(raw);
+      state.isSimulated = true;
+      renderAll();
+    }
+
+    function toggleInverted180d(checked) {
+      state.t10y2yInvertedWithin180d = checked;
+      state.isSimulated = true;
+      renderAll();
+    }
+
+    function applyScenario(type) {
+      const presets = {
+        goldilocks: {
+          us_gdp: 2.6, us_indpro: 2.5, tw_ndc_score: 29, tw_gdp: 3.6,
+          us_core_pce: 2.1, us_core_cpi: 2.2, us_ppi: 1.8, tw_cpi: 1.7,
+          us_fed_rate: 3.00, us_t10y2y: 0.85, tw_m1b_m2: 1.8, tw_cbc_rate: 1.875,
+          us_nfp: 185, us_sahm: 0.12, tw_export_orders: 11.5,
+          us_vix: 14.2, us_hy_oas: 2.9, us_dxy_broad: 0.5
+        },
+        inflation: {
+          us_core_pce: 3.8, us_core_cpi: 4.3, us_ppi: 4.8, tw_cpi: 2.9,
+          us_fed_rate: 5.25, us_t10y2y: -0.35, us_vix: 24.5, us_hy_oas: 4.2, us_dxy_broad: 5.5
+        },
+        recession: {
+          us_gdp: -1.4, us_indpro: -4.5, tw_ndc_score: 14, tw_gdp: -0.8,
+          us_nfp: -65, us_sahm: 0.68, tw_export_orders: -14.0,
+          us_vix: 36.5, us_hy_oas: 6.8, us_t10y2y: -0.60
+        }
+      };
+      const map = presets[type];
+      if (!map) return;
+      state.indicators.forEach(ind => {
+        if (ind.autoFetch) {
+          ind.value = map[ind.id] !== undefined ? map[ind.id] : (state.liveBaselineValues[ind.id] ?? ind.value);
+        }
+      });
+      state.t10y2yInvertedWithin180d = (type === 'recession' || type === 'inflation');
+      state.isSimulated = true;
+      renderAll();
+      const names = { goldilocks: '金髮女孩', inflation: '通膨升溫', recession: '硬著陸衰退' };
+      showToast(`已套用「${names[type]}」情境模擬`);
+    }
+
+    function resetSimulation() {
+      state.indicators.forEach(ind => {
+        if (ind.autoFetch && state.liveBaselineValues[ind.id] !== undefined) {
+          ind.value = state.liveBaselineValues[ind.id];
+        }
+      });
+      state.t10y2yInvertedWithin180d = state.liveBaselineInverted180d;
+      state.isSimulated = false;
+      renderAll();
+      showToast('已還原至最新實測觀測數值');
+    }
+
+    // 通用工具函式
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function closeModalOnBackdrop(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+    function copyText(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(msg || '已複製至剪貼簿');
+      } catch (e) {
+        showToast('複製失敗，請手動選取');
+      }
+      document.body.removeChild(ta);
+    }
+    function downloadTextFile(filename, content) {
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`已下載 ${filename}`);
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-[-12px]');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-[-12px]');
+        t.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 11. 初始化入口
+    // =========================================================================
+    function initApp() {
+      loadSavedConfig();
+
+      // 載入本機手動 PMI
+      try {
+        const manualSaved = JSON.parse(localStorage.getItem(STORAGE_MANUAL_KEY) || '{}');
+        state.indicators.forEach(item => {
+          if (!item.autoFetch && manualSaved[item.id] !== undefined) {
+            item.value = Number(manualSaved[item.id]);
+          }
+        });
+      } catch (e) {}
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderIndicatorsList();
+      });
+      document.getElementById('onlyAlertToggle').addEventListener('change', (e) => {
+        state.onlyAlert = e.target.checked;
+        renderIndicatorsList();
+      });
+
+      snapshotLiveBaseline();
+      renderAll();
+      syncLiveMacroWeather({ manual: false });
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>

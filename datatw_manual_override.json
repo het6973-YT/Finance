@@ -1,0 +1,32 @@
+{
+  "tw_ndc_score": {
+    "value": 34.0,
+    "prev_value": 32.0,
+    "period": "2026-10"
+  },
+  "tw_gdp": {
+    "value": 3.4,
+    "prev_value": 3.1,
+    "period": "2026-Q3"
+  },
+  "tw_cpi": {
+    "value": 1.9,
+    "prev_value": 2.0,
+    "period": "2026-11"
+  },
+  "tw_m1b_m2": {
+    "value": -0.4,
+    "prev_value": -0.6,
+    "period": "2026-10"
+  },
+  "tw_cbc_rate": {
+    "value": 2.0,
+    "prev_value": 2.0,
+    "period": "2026-Q3"
+  },
+  "tw_export_orders": {
+    "value": 6.8,
+    "prev_value": 5.2,
+    "period": "2026-10"
+  }
+}
