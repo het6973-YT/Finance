@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-隨身財經氣象台｜Macro Weather Station（輕量半自動部署版）
+經濟氣象台｜by YT（v5 輕量全自動部署版）
 - 美國 12 項核心指標：透過 FRED API 每日自動抓取與轉換
-- 台灣 6 項核心指標：讀取 data/tw_manual_override.json
+- 台灣 2 項市場情緒指標：每日全自動計算（Yahoo Finance ^TWII 125日乖離 + 證交所 MI_MARGN 近1個月融資變動率）
+- 台灣 6 項總經月/季頻指標：讀取 data/tw_manual_override.json
 - 輸出標準化 data/macro_weather.json 供 GitHub Pages 前端秒開同步
 """
 
@@ -12,6 +13,7 @@ import json
 import logging
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -29,8 +31,15 @@ TW_OVERRIDE_PATH = DATA_DIR / "tw_manual_override.json"
 
 FRED_API_KEY = os.environ.get("FRED_API_KEY", "").strip()
 FRED_BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
+YAHOO_TAIEX_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII"
+TWSE_MARGIN_URL = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN"
+
 HTTP_TIMEOUT = 25
-HTTP_HEADERS = {"User-Agent": "MacroWeatherStation/3.0 (+https://github.com/actions)"}
+HTTP_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+}
 
 # 若單一指標初次抓取失敗的保底基準（會標記 stale: true）
 SEED_FALLBACK: dict[str, dict[str, Any]] = {
@@ -52,38 +61,42 @@ SEED_FALLBACK: dict[str, dict[str, Any]] = {
     "us_vix": {"value": 15.8, "prev_value": 16.4, "period": "2026-12"},
     "us_hy_oas": {"value": 3.25, "prev_value": 3.30, "period": "2026-12"},
     "us_dxy_broad": {"value": 1.4, "prev_value": 1.2, "period": "2026-12"},
+    "tw_taiex_ma125": {"value": 5.8, "prev_value": 5.2, "period": "2026-12-17"},
+    "tw_margin_mom": {"value": 3.2, "prev_value": 2.6, "period": "2026-12-17"},
 }
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("macro_weather")
 
 # ==============================================================================
-# 2. 18 項核心指標中繼資料
+# 2. 20 項核心指標中繼資料（12 美 + 8 台）
 # ==============================================================================
-INDICATOR_META: list[dict[str, str]] = [
-    # 綜合天象 (cycle)
-    {"id": "us_gdp", "region": "US", "dimension": "cycle", "unit": "%", "source": "FRED:A191RL1Q225SBEA"},
-    {"id": "us_indpro", "region": "US", "dimension": "cycle", "unit": "%", "source": "FRED:INDPRO"},
-    {"id": "tw_ndc_score", "region": "TW", "dimension": "cycle", "unit": "分", "source": "NDC:BusinessIndicator"},
-    {"id": "tw_gdp", "region": "TW", "dimension": "cycle", "unit": "%", "source": "DGBAS:GDP_YoY"},
-    # 氣溫計 (inflation)
-    {"id": "us_core_pce", "region": "US", "dimension": "inflation", "unit": "%", "source": "FRED:PCEPILFE"},
-    {"id": "us_core_cpi", "region": "US", "dimension": "inflation", "unit": "%", "source": "FRED:CPILFESL"},
-    {"id": "us_ppi", "region": "US", "dimension": "inflation", "unit": "%", "source": "FRED:PPIFIS"},
-    {"id": "tw_cpi", "region": "TW", "dimension": "inflation", "unit": "%", "source": "DGBAS:CPI_YoY"},
-    # 氣壓與風向 (liquidity)
-    {"id": "us_fed_rate", "region": "US", "dimension": "liquidity", "unit": "%", "source": "FRED:DFEDTARU"},
-    {"id": "us_t10y2y", "region": "US", "dimension": "liquidity", "unit": "%", "source": "FRED:T10Y2Y"},
-    {"id": "tw_m1b_m2", "region": "TW", "dimension": "liquidity", "unit": "%pt", "source": "CBC:M1B_M2_Spread"},
-    {"id": "tw_cbc_rate", "region": "TW", "dimension": "liquidity", "unit": "%", "source": "CBC:DiscountRate"},
-    # 濕度與能見度 (labor)
-    {"id": "us_nfp", "region": "US", "dimension": "labor", "unit": "K", "source": "FRED:PAYEMS"},
-    {"id": "us_sahm", "region": "US", "dimension": "labor", "unit": "%pt", "source": "FRED:SAHMREALTIME"},
-    {"id": "tw_export_orders", "region": "TW", "dimension": "labor", "unit": "%", "source": "MOEA:ExportOrders"},
-    # 陣風與雷達 (sentiment)
-    {"id": "us_vix", "region": "US", "dimension": "sentiment", "unit": "點", "source": "FRED:VIXCLS"},
-    {"id": "us_hy_oas", "region": "US", "dimension": "sentiment", "unit": "%", "source": "FRED:BAMLH0A0HYM2"},
-    {"id": "us_dxy_broad", "region": "US", "dimension": "sentiment", "unit": "%", "source": "FRED:DTWEXBGS"},
+INDICATOR_META: list[dict[str, Any]] = [
+    # 綜合景氣 (cycle)
+    {"id": "us_gdp", "region": "US", "dimension": "cycle", "unit": "%", "source": "FRED:A191RL1Q225SBEA", "auto_daily": True},
+    {"id": "us_indpro", "region": "US", "dimension": "cycle", "unit": "%", "source": "FRED:INDPRO", "auto_daily": True},
+    {"id": "tw_ndc_score", "region": "TW", "dimension": "cycle", "unit": "分", "source": "TW_MANUAL:NDC", "auto_daily": False},
+    {"id": "tw_gdp", "region": "TW", "dimension": "cycle", "unit": "%", "source": "TW_MANUAL:DGBAS", "auto_daily": False},
+    # 通膨與物價 (inflation)
+    {"id": "us_core_pce", "region": "US", "dimension": "inflation", "unit": "%", "source": "FRED:PCEPILFE", "auto_daily": True},
+    {"id": "us_core_cpi", "region": "US", "dimension": "inflation", "unit": "%", "source": "FRED:CPILFESL", "auto_daily": True},
+    {"id": "us_ppi", "region": "US", "dimension": "inflation", "unit": "%", "source": "FRED:PPIFIS", "auto_daily": True},
+    {"id": "tw_cpi", "region": "TW", "dimension": "inflation", "unit": "%", "source": "TW_MANUAL:DGBAS", "auto_daily": False},
+    # 利率與資金 (liquidity)
+    {"id": "us_fed_rate", "region": "US", "dimension": "liquidity", "unit": "%", "source": "FRED:DFEDTARU", "auto_daily": True},
+    {"id": "us_t10y2y", "region": "US", "dimension": "liquidity", "unit": "%", "source": "FRED:T10Y2Y", "auto_daily": True},
+    {"id": "tw_m1b_m2", "region": "TW", "dimension": "liquidity", "unit": "%pt", "source": "TW_MANUAL:CBC", "auto_daily": False},
+    {"id": "tw_cbc_rate", "region": "TW", "dimension": "liquidity", "unit": "%", "source": "TW_MANUAL:CBC", "auto_daily": False},
+    # 能見度與動能 (labor)
+    {"id": "us_nfp", "region": "US", "dimension": "labor", "unit": "K", "source": "FRED:PAYEMS", "auto_daily": True},
+    {"id": "us_sahm", "region": "US", "dimension": "labor", "unit": "%pt", "source": "FRED:SAHMREALTIME", "auto_daily": True},
+    {"id": "tw_export_orders", "region": "TW", "dimension": "labor", "unit": "%", "source": "TW_MANUAL:MOEA", "auto_daily": False},
+    # 市場情緒 (sentiment：美 3 項 + 台 2 項全自動)
+    {"id": "us_vix", "region": "US", "dimension": "sentiment", "unit": "點", "source": "FRED:VIXCLS", "auto_daily": True},
+    {"id": "us_hy_oas", "region": "US", "dimension": "sentiment", "unit": "%", "source": "FRED:BAMLH0A0HYM2", "auto_daily": True},
+    {"id": "us_dxy_broad", "region": "US", "dimension": "sentiment", "unit": "%", "source": "FRED:DTWEXBGS", "auto_daily": True},
+    {"id": "tw_taiex_ma125", "region": "TW", "dimension": "sentiment", "unit": "%", "source": "YAHOO:^TWII", "auto_daily": True},
+    {"id": "tw_margin_mom", "region": "TW", "dimension": "sentiment", "unit": "%", "source": "TWSE:MI_MARGN", "auto_daily": True},
 ]
 
 LEVEL_SCORE = {5: 90, 4: 72, 3: 52, 2: 30, 1: 12}
@@ -97,7 +110,7 @@ DIM_WEIGHTS = {
 }
 
 # ==============================================================================
-# 3. 單一指標五級氣象評分（與前端 v3 100% 對齊）
+# 3. 單一指標五級氣象評分（與前端 index.html 100% 對齊）
 # ==============================================================================
 def eval_indicator_level(ind_id: str, v: float) -> int:
     if ind_id == "us_gdp":
@@ -226,11 +239,25 @@ def eval_indicator_level(ind_id: str, v: float) -> int:
         if 6.5 < v <= 9.0: return 2
         return 1
 
+    if ind_id == "tw_taiex_ma125":
+        if 1.0 <= v <= 7.0: return 5
+        if (-2.0 <= v < 1.0) or (7.0 < v <= 12.0): return 4
+        if (-6.0 <= v < -2.0) or (v > 12.0): return 3
+        if -12.0 <= v < -6.0: return 2
+        return 1
+
+    if ind_id == "tw_margin_mom":
+        if -1.0 <= v <= 4.5: return 5
+        if (-4.0 <= v < -1.0) or (4.5 < v <= 8.0): return 4
+        if (-8.0 <= v < -4.0) or (8.0 < v <= 12.0): return 3
+        if (-12.0 <= v < -8.0) or (v > 12.0): return 2
+        return 1
+
     return 3
 
 
 # ==============================================================================
-# 4. FRED API 抓取與計算（12 項美國指標）
+# 4. FRED API 抓取模組（12 項美國指標）
 # ==============================================================================
 def fetch_fred_observations(series_id: str, limit: int = 30) -> list[tuple[str, float]]:
     params = {
@@ -314,7 +341,6 @@ def fetch_fred_t10y2y() -> tuple[dict[str, Any], bool]:
 
 
 def fetch_fred_dxy_ma250_dev() -> dict[str, Any]:
-    # 抓取 420 筆日頻（扣除休市與國定假日空值，確保完整涵蓋 252 個有效交易日）
     obs = fetch_fred_observations("DTWEXBGS", limit=420)
     if len(obs) < 252:
         raise ValueError(f"DTWEXBGS 有效交易日不足 252 筆: {len(obs)}")
@@ -329,7 +355,107 @@ def fetch_fred_dxy_ma250_dev() -> dict[str, Any]:
 
 
 # ==============================================================================
-# 5. 綜合天象、維度加權與 4 條特報熔斷
+# 5. 台灣全自動市場情緒指標抓取模組（台股 125 日均線乖離 + 證交所近 1 月融資變動率）
+# ==============================================================================
+def fetch_tw_taiex_ma125() -> dict[str, Any]:
+    """透過 Yahoo Finance Chart API 抓取加權指數 (^TWII) 1 年日線，計算 125 日均線乖離率"""
+    params = {"range": "1y", "interval": "1d"}
+    resp = requests.get(YAHOO_TAIEX_URL, params=params, headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT)
+    resp.raise_for_status()
+    payload = resp.json()
+
+    result = payload.get("chart", {}).get("result")
+    if not result:
+        raise ValueError("Yahoo Finance ^TWII 回傳無有效 result")
+
+    timestamps = result[0].get("timestamp", [])
+    closes = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
+    valid: list[tuple[int, float]] = [
+        (ts, float(c)) for ts, c in zip(timestamps, closes) if c is not None
+    ]
+    if len(valid) < 126:
+        raise ValueError(f"^TWII 有效交易日不足 126 筆: {len(valid)}")
+
+    vals = [c for _, c in valid]
+    ma125_cur = sum(vals[-125:]) / 125.0
+    ma125_prev = sum(vals[-126:-1]) / 125.0
+
+    dev_cur = (vals[-1] / ma125_cur - 1.0) * 100.0
+    dev_prev = (vals[-2] / ma125_prev - 1.0) * 100.0
+    latest_date = datetime.fromtimestamp(valid[-1][0], TZ_TAIPEI).strftime("%Y-%m-%d")
+
+    return {
+        "value": round(dev_cur, 2),
+        "prev_value": round(dev_prev, 2),
+        "period": latest_date,
+    }
+
+
+def _query_twse_margin_balance_on_or_before(start_dt: datetime, max_lookback: int = 12) -> tuple[str, float, float]:
+    """
+    查詢證交所大盤信用交易統計 (MI_MARGN, selectType=MS)，
+    回傳 (西元日期 YYYY-MM-DD, 當日融資金額仟元, 前日融資金額仟元)。
+    """
+    for offset in range(max_lookback):
+        dt = start_dt - timedelta(days=offset)
+        # 略過週末減少無效請求
+        if dt.weekday() >= 5:
+            continue
+        date_param = dt.strftime("%Y%m%d")
+        params = {"response": "json", "date": date_param, "selectType": "MS"}
+        resp = requests.get(TWSE_MARGIN_URL, params=params, headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT)
+        resp.raise_for_status()
+        data = resp.json()
+
+        if data.get("stat") != "OK":
+            time.sleep(0.35)
+            continue
+
+        tables = data.get("tables", [])
+        rows: list[list[Any]] = []
+        if tables and isinstance(tables, list):
+            for tbl in tables:
+                if "融資金額" in json.dumps(tbl, ensure_ascii=False):
+                    rows = tbl.get("data", [])
+                    break
+        elif "data" in data:
+            rows = data.get("data", [])
+
+        for row in rows:
+            if row and "融資金額" in str(row[0]):
+                # 欄位順序：[項目, 買進, 賣出, 現金償還, 前日餘額, 今日餘額]
+                prev_bal = float(str(row[4]).replace(",", "").strip())
+                today_bal = float(str(row[5]).replace(",", "").strip())
+                if today_bal > 0 and prev_bal > 0:
+                    return dt.strftime("%Y-%m-%d"), today_bal, prev_bal
+
+        time.sleep(0.35)
+
+    raise ValueError(f"證交所 MI_MARGN 於 {start_dt.strftime('%Y-%m-%d')} 往前 {max_lookback} 日查無融資金額資料")
+
+
+def fetch_tw_margin_mom() -> dict[str, Any]:
+    """透過證交所官方 API 計算大盤近 1 個月（約 30 日前交易日）融資餘額變動率 (%)"""
+    now_tw = datetime.now(TZ_TAIPEI)
+    latest_date, cur_bal, cur_prev_bal = _query_twse_margin_balance_on_or_before(now_tw, max_lookback=12)
+    time.sleep(0.6)
+
+    latest_dt = datetime.strptime(latest_date, "%Y-%m-%d").replace(tzinfo=TZ_TAIPEI)
+    one_month_ago_target = latest_dt - timedelta(days=30)
+    _, base_bal, base_prev_bal = _query_twse_margin_balance_on_or_before(one_month_ago_target, max_lookback=14)
+
+    cur_mom = (cur_bal / base_bal - 1.0) * 100.0
+    prev_mom = (cur_prev_bal / base_prev_bal - 1.0) * 100.0
+
+    return {
+        "value": round(cur_mom, 2),
+        "prev_value": round(prev_mom, 2),
+        "period": latest_date,
+    }
+
+
+# ==============================================================================
+# 6. 綜合天象、維度加權與 4 條特報熔斷
 # ==============================================================================
 def load_json_if_exists(path: Path) -> dict[str, Any]:
     if not path.exists():
@@ -422,7 +548,7 @@ def compute_view(
                 dim_val = sum(tw_scores) / len(tw_scores)
         elif mode == "us":
             dim_val = sum(us_scores) / len(us_scores) if us_scores else 50.0
-        else:  # tw（第 5 維度 sentiment 自動沿用全球外溢雷達）
+        else:  # tw（現五大維度皆已有 100% 台灣本土指標）
             dim_val = sum(tw_scores) / len(tw_scores) if tw_scores else (sum(us_scores) / len(us_scores))
 
         dimensions[dim] = round(dim_val)
@@ -443,7 +569,7 @@ def compute_view(
 
 
 # ==============================================================================
-# 6. 主流程
+# 7. 主流程
 # ==============================================================================
 def main() -> None:
     if not FRED_API_KEY:
@@ -459,7 +585,7 @@ def main() -> None:
         prev_doc.get("meta", {}).get("t10y2y_inverted_within_180d", False)
     )
 
-    us_fetchers: dict[str, Callable[[], dict[str, Any]]] = {
+    auto_fetchers: dict[str, Callable[[], dict[str, Any]]] = {
         "us_gdp": lambda: fetch_fred_direct("A191RL1Q225SBEA", freq="Q", digits=2),
         "us_indpro": lambda: fetch_fred_yoy("INDPRO", digits=2),
         "us_core_pce": lambda: fetch_fred_yoy("PCEPILFE", digits=2),
@@ -471,6 +597,9 @@ def main() -> None:
         "us_vix": lambda: fetch_fred_direct("VIXCLS", freq="D", digits=2),
         "us_hy_oas": lambda: fetch_fred_direct("BAMLH0A0HYM2", freq="D", digits=2),
         "us_dxy_broad": fetch_fred_dxy_ma250_dev,
+        # 台灣 2 項每日全自動市場情緒指標
+        "tw_taiex_ma125": fetch_tw_taiex_ma125,
+        "tw_margin_mom": fetch_tw_margin_mom,
     }
 
     indicators_out: list[dict[str, Any]] = []
@@ -481,28 +610,28 @@ def main() -> None:
         fetched: dict[str, Any] | None = None
         stale = False
 
-        if meta["region"] == "US":
+        if meta["auto_daily"]:
             try:
                 if ind_id == "us_t10y2y":
                     fetched, t10y2y_inverted_180d = fetch_fred_t10y2y()
                 else:
-                    fetched = us_fetchers[ind_id]()
-                logger.info("FRED OK %-15s -> %s (%s)", ind_id, fetched["value"], fetched["period"])
+                    fetched = auto_fetchers[ind_id]()
+                logger.info("AUTO OK  %-16s -> %s (%s)", ind_id, fetched["value"], fetched["period"])
             except Exception as exc:
-                logger.warning("FRED FAIL %-13s: %s", ind_id, exc)
-        else:
-            if ind_id in tw_override:
-                ov = tw_override[ind_id]
+                logger.warning("AUTO FAIL %-15s: %s", ind_id, exc)
+
+        # 手動覆寫層：台灣 6 項總經月/季頻指標由此讀取；若全自動台灣指標失敗亦可用覆寫補位
+        if ind_id in tw_override:
+            ov = tw_override[ind_id]
+            if fetched is None or (not meta["auto_daily"]) or str(ov.get("period", "")) > str(fetched.get("period", "")):
                 fetched = {
                     "value": float(ov["value"]),
                     "prev_value": float(ov.get("prev_value", ov["value"])),
                     "period": str(ov["period"]),
                 }
-                logger.info("TW FILE %-15s -> %s (%s)", ind_id, fetched["value"], fetched["period"])
-            else:
-                logger.warning("TW MISSING %-12s (請檢查 data/tw_manual_override.json)", ind_id)
+                logger.info("TW FILE  %-16s -> %s (%s)", ind_id, fetched["value"], fetched["period"])
 
-        # 防開天窗容錯：抓取或讀取失敗時沿用歷史快取或保底值
+        # 防開天窗容錯層
         if fetched is None:
             stale = True
             stale_count += 1
@@ -536,7 +665,7 @@ def main() -> None:
     alerts, score_cap = evaluate_alerts(ind_map, t10y2y_inverted_180d)
 
     output_payload = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "updated_at": datetime.now(TZ_TAIPEI).isoformat(timespec="seconds"),
         "meta": {
             "t10y2y_inverted_within_180d": t10y2y_inverted_180d,
@@ -557,10 +686,11 @@ def main() -> None:
         encoding="utf-8",
     )
     logger.info(
-        "完成輸出 %s｜台美綜合: %s 分 (%s)｜stale 筆數: %d",
+        "完成輸出 %s｜台美綜合: %s 分 (%s)｜台灣: %s 分｜stale 筆數: %d",
         OUTPUT_PATH,
         output_payload["views"]["combined"]["score"],
         output_payload["views"]["combined"]["label"],
+        output_payload["views"]["tw"]["score"],
         stale_count,
     )
 
