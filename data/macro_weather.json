@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "updated_at": "2026-12-24T10:52:05+08:00",
+  "updated_at": "2026-12-25T10:42:59+08:00",
   "meta": {
     "t10y2y_inverted_within_180d": false,
     "stale_count": 0,
@@ -18,7 +18,7 @@
         "inflation": 52,
         "liquidity": 68,
         "labor": 70,
-        "sentiment": 61
+        "sentiment": 58
       }
     },
     "us": {
@@ -36,17 +36,17 @@
       }
     },
     "tw": {
-      "score": 65,
-      "raw_score": 65,
+      "score": 63,
+      "raw_score": 63,
       "capped": false,
-      "weather_code": "partly_cloudy",
-      "label": "多雲時晴",
+      "weather_code": "cloudy",
+      "label": "陰天悶熱",
       "dimensions": {
         "cycle": 71,
         "inflation": 52,
         "liquidity": 62,
         "labor": 90,
-        "sentiment": 42
+        "sentiment": 32
       }
     }
   },
@@ -171,7 +171,7 @@
       "value": 4.25,
       "prev_value": 4.25,
       "unit": "%",
-      "period": "2026-12-23",
+      "period": "2026-12-24",
       "score": 72,
       "level": 4,
       "weather": "partly_cloudy",
@@ -182,10 +182,10 @@
       "id": "us_t10y2y",
       "region": "US",
       "dimension": "liquidity",
-      "value": 0.17,
+      "value": 0.19,
       "prev_value": 0.17,
       "unit": "%",
-      "period": "2026-12-23",
+      "period": "2026-12-24",
       "score": 72,
       "level": 4,
       "weather": "partly_cloudy",
@@ -266,10 +266,10 @@
       "id": "us_vix",
       "region": "US",
       "dimension": "sentiment",
-      "value": 17.35,
-      "prev_value": 17.0,
+      "value": 15.68,
+      "prev_value": 17.35,
       "unit": "點",
-      "period": "2026-12-22",
+      "period": "2026-12-23",
       "score": 90,
       "level": 5,
       "weather": "sunny",
@@ -280,10 +280,10 @@
       "id": "us_hy_oas",
       "region": "US",
       "dimension": "sentiment",
-      "value": 3.58,
-      "prev_value": 3.57,
+      "value": 3.55,
+      "prev_value": 3.58,
       "unit": "%",
-      "period": "2026-12-22",
+      "period": "2026-12-23",
       "score": 72,
       "level": 4,
       "weather": "partly_cloudy",
@@ -308,7 +308,7 @@
       "id": "tw_taiex_ma125",
       "region": "TW",
       "dimension": "sentiment",
-      "value": -13.89,
+      "value": -13.66,
       "prev_value": -15.52,
       "unit": "%",
       "period": "2026-12-24",
@@ -322,13 +322,13 @@
       "id": "tw_margin_mom",
       "region": "TW",
       "dimension": "sentiment",
-      "value": -3.13,
-      "prev_value": -2.5,
+      "value": -7.3,
+      "prev_value": -3.13,
       "unit": "%",
-      "period": "2026-12-23",
-      "score": 72,
-      "level": 4,
-      "weather": "partly_cloudy",
+      "period": "2026-12-24",
+      "score": 52,
+      "level": 3,
+      "weather": "cloudy",
       "source": "TWSE:MI_MARGN",
       "stale": false
     }
