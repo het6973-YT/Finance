@@ -1,173 +1,248 @@
 {
-  "generated_at": "2026-12-27T03:45:19Z",
-  "scores": {
-    "perceived": {
-      "TW": {
-        "inflation": 73,
-        "rates": 68
-      },
-      "US": {
-        "inflation": 58,
-        "rates": 59
-      }
-    },
-    "official": {
-      "TW": {
-        "inflation": 82,
-        "rates": 68
-      },
-      "US": {
-        "inflation": 57,
-        "rates": 64
-      }
-    },
+  "version": "2.5-five-markets",
+  "generated_at": "2026-12-28T12:33:18Z",
+  "markets": {
     "TW": {
-      "composite": 71,
-      "inflation": 73,
-      "pressure": 68,
-      "visibility": 71,
-      "sentiment": 15.6,
-      "pmi": 51.4
-    },
-    "US": {
-      "composite": 62,
-      "inflation": 58,
-      "pressure": 59,
-      "visibility": 70,
-      "sentiment": 68.0,
-      "pmi": 51.2
-    },
-    "both": {
-      "composite": 66,
-      "inflation": 66,
-      "pressure": 64,
-      "visibility": 70,
-      "sentiment": 41.8,
-      "pmi": 51.3
-    }
-  },
-  "indicators": {
-    "tw_cpi_yoy": 2.15,
-    "tw_bigmac_change_pct": 3.2,
-    "tw_cbc_rate": 2.125,
-    "tw_m1b_m2": -0.35,
-    "tw_mortgage_rate_5bank": 2.357,
-    "tw_deposit_rate_1y": 1.725,
-    "tw_real_deposit_rate": -0.42,
-    "tw_unemployment": 3.38,
-    "tw_export_orders_yoy": 6.4,
-    "tw_ma125_bias": -13.79,
-    "tw_margin_1m": -7.3,
-    "us_cpi_yoy": 3.73,
-    "us_core_pce_yoy": 3.41,
-    "us_food_away_yoy": 3.86,
-    "us_food_home_yoy": 3.06,
-    "us_egg_price": 2.301,
-    "us_gas_price": 3.324,
-    "us_fedfunds": 3.88,
-    "us_spread": 0.19,
-    "us_mortgage_30y": 7.21,
-    "us_auto_loan_48m": 7.47,
-    "us_credit_card_apr": 21.19,
-    "us_unemployment": 4.0,
-    "us_sahm": -0.03,
-    "us_new_orders_yoy": 5.01,
-    "us_vix": 15.68
-  },
-  "misery_index": {
-    "TW": {
-      "cpi": 2.15,
-      "unemployment": 3.38,
-      "value": 5.53,
-      "badge": {
-        "label": "微感溫和區",
-        "level": "moderate"
+      "code": "TW",
+      "name": "台灣",
+      "flag": "🇹🇼",
+      "supports_perceived": true,
+      "scores": {
+        "perceived": {
+          "inflation": 73,
+          "rates": 68
+        },
+        "official": {
+          "inflation": 82,
+          "rates": 68
+        },
+        "visibility": 71,
+        "sentiment": 15.6,
+        "pmi": 51.4
+      },
+      "indicators": {
+        "cpi_yoy": 2.15,
+        "bigmac_yoy": 3.2,
+        "policy_rate": 2.125,
+        "m1b_m2": -0.35,
+        "mortgage_rate": 2.357,
+        "deposit_rate": 1.725,
+        "real_deposit_rate": -0.42,
+        "unemployment": 3.38,
+        "leading_yoy": 6.4,
+        "leading_label": "外銷訂單年增",
+        "ma125_bias": -13.79,
+        "margin_1m": -7.3,
+        "sentiment_desc": "125日乖離＋融資"
+      },
+      "misery": {
+        "cpi": 2.15,
+        "unemployment": 3.38,
+        "value": 5.53,
+        "badge": {
+          "label": "微感溫和區",
+          "level": "moderate"
+        }
+      },
+      "fx": {
+        "pair": "USD/TWD",
+        "fx_usd": 32.5,
+        "fx_usd_mom_pct": 0.0,
+        "reer_mom_pct": -1.32,
+        "direction": "depreciating"
       }
     },
     "US": {
-      "cpi": 3.73,
-      "unemployment": 4.0,
-      "value": 7.73,
-      "badge": {
-        "label": "有感緊繃區",
-        "level": "tight"
-      }
-    },
-    "EU": {
-      "cpi": 3.63,
-      "unemployment": 6.7,
-      "value": 10.33,
-      "badge": {
-        "label": "高壓警戒區",
-        "level": "high"
+      "code": "US",
+      "name": "美國",
+      "flag": "🇺🇸",
+      "supports_perceived": true,
+      "scores": {
+        "perceived": {
+          "inflation": 58,
+          "rates": 58
+        },
+        "official": {
+          "inflation": 57,
+          "rates": 64
+        },
+        "visibility": 70,
+        "sentiment": 68.0,
+        "pmi": 51.2
+      },
+      "indicators": {
+        "cpi_yoy": 3.73,
+        "core_pce_yoy": 3.41,
+        "food_away_yoy": 3.86,
+        "food_home_yoy": 3.06,
+        "egg_price": 2.301,
+        "gas_price": 3.324,
+        "policy_rate": 3.88,
+        "spread_10y2y": 0.19,
+        "mortgage_rate": 7.21,
+        "auto_loan": 7.47,
+        "cc_apr": 21.19,
+        "unemployment": 4.0,
+        "sahm": -0.03,
+        "leading_yoy": 5.01,
+        "leading_label": "耐用品新訂單",
+        "vix": 15.68,
+        "sentiment_desc": "VIX 恐慌貪婪"
+      },
+      "misery": {
+        "cpi": 3.73,
+        "unemployment": 4.0,
+        "value": 7.73,
+        "badge": {
+          "label": "有感緊繃區",
+          "level": "tight"
+        }
+      },
+      "fx": {
+        "pair": "美元指數(廣義)",
+        "fx_usd": 125.88,
+        "fx_usd_mom_pct": 0.08,
+        "reer_mom_pct": 0.55,
+        "direction": "appreciating"
       }
     },
     "JP": {
-      "cpi": 2.9,
-      "unemployment": 2.4,
-      "value": 5.3,
-      "badge": {
-        "label": "微感溫和區",
-        "level": "moderate"
-      }
-    },
-    "CN": {
-      "cpi": -0.07,
-      "unemployment": 5.0,
-      "value": 4.93,
-      "badge": {
-        "label": "低壓舒適區",
-        "level": "low"
-      }
-    }
-  },
-  "international_radar": {
-    "EU": {
-      "name": "歐元區",
-      "cpi_yoy": 3.63,
-      "unemployment": 6.7
-    },
-    "JP": {
+      "code": "JP",
       "name": "日本",
-      "cpi_yoy": 2.9,
-      "unemployment": 2.4
-    },
-    "CN": {
-      "name": "中國",
-      "cpi_yoy": -0.07,
-      "unemployment": 5.0
-    }
-  },
-  "fx_monthly": {
-    "TW": {
-      "fx_usd": 32.5,
-      "fx_usd_mom_pct": 0.0,
-      "reer_mom_pct": -1.32,
-      "direction": "depreciating"
-    },
-    "US": {
-      "fx_usd": 125.88,
-      "fx_usd_mom_pct": 0.08,
-      "reer_mom_pct": 0.55,
-      "direction": "appreciating"
+      "flag": "🇯🇵",
+      "supports_perceived": false,
+      "scores": {
+        "perceived": {
+          "inflation": 74,
+          "rates": 59
+        },
+        "official": {
+          "inflation": 74,
+          "rates": 59
+        },
+        "visibility": 45,
+        "sentiment": 56.7,
+        "pmi": 50.2
+      },
+      "indicators": {
+        "cpi_yoy": 2.6,
+        "policy_rate": 1.228,
+        "bond_10y": 2.64,
+        "unemployment": 2.4,
+        "leading_yoy": -2.97,
+        "leading_label": "工業生產年增",
+        "ma125_bias": 2.0,
+        "index_name": "日經 225",
+        "sentiment_desc": "日經225 125日乖離"
+      },
+      "misery": {
+        "cpi": 2.6,
+        "unemployment": 2.4,
+        "value": 5.0,
+        "badge": {
+          "label": "微感溫和區",
+          "level": "moderate"
+        }
+      },
+      "fx": {
+        "pair": "USD/JPY",
+        "fx_usd": 161.67,
+        "fx_usd_mom_pct": 0.02,
+        "reer_mom_pct": 0.31,
+        "direction": "appreciating"
+      }
     },
     "EU": {
-      "fx_usd": 1.069,
-      "fx_usd_mom_pct": -0.19,
-      "reer_mom_pct": -1.14,
-      "direction": "depreciating"
-    },
-    "JP": {
-      "fx_usd": 161.67,
-      "fx_usd_mom_pct": 0.02,
-      "reer_mom_pct": 0.31,
-      "direction": "appreciating"
+      "code": "EU",
+      "name": "歐元區",
+      "flag": "🇪🇺",
+      "supports_perceived": false,
+      "scores": {
+        "perceived": {
+          "inflation": 56,
+          "rates": 67
+        },
+        "official": {
+          "inflation": 56,
+          "rates": 67
+        },
+        "visibility": 52,
+        "sentiment": 55.0,
+        "pmi": 49.5
+      },
+      "indicators": {
+        "cpi_yoy": 3.63,
+        "policy_rate": 2.75,
+        "bond_10y": 3.221,
+        "unemployment": 6.7,
+        "leading_yoy": -0.8,
+        "leading_label": "工業生產年增",
+        "ma125_bias": 1.5,
+        "index_name": "歐元區 Stoxx 50",
+        "sentiment_desc": "Stoxx50 125日乖離"
+      },
+      "misery": {
+        "cpi": 3.63,
+        "unemployment": 6.7,
+        "value": 10.33,
+        "badge": {
+          "label": "高壓警戒區",
+          "level": "high"
+        }
+      },
+      "fx": {
+        "pair": "EUR/USD",
+        "fx_usd": 1.069,
+        "fx_usd_mom_pct": -0.19,
+        "reer_mom_pct": -1.14,
+        "direction": "depreciating"
+      }
     },
     "CN": {
-      "fx_usd": 6.703,
-      "fx_usd_mom_pct": -0.03,
-      "reer_mom_pct": 0.96,
-      "direction": "appreciating"
+      "code": "CN",
+      "name": "中國",
+      "flag": "🇨🇳",
+      "supports_perceived": false,
+      "scores": {
+        "perceived": {
+          "inflation": 64,
+          "rates": 76
+        },
+        "official": {
+          "inflation": 64,
+          "rates": 76
+        },
+        "visibility": 27,
+        "sentiment": 53.3,
+        "pmi": 50.1
+      },
+      "indicators": {
+        "cpi_yoy": -0.07,
+        "policy_rate": 2.9,
+        "cli": 96.491,
+        "unemployment": 5.0,
+        "leading_yoy": -7.02,
+        "leading_label": "OECD 領先動能",
+        "ma125_bias": 1.0,
+        "index_name": "滬深 300",
+        "sentiment_desc": "滬深300 125日乖離"
+      },
+      "misery": {
+        "cpi": -0.07,
+        "unemployment": 5.0,
+        "value": 4.93,
+        "badge": {
+          "label": "低壓舒適區",
+          "level": "low"
+        }
+      },
+      "fx": {
+        "pair": "USD/CNY",
+        "fx_usd": 6.703,
+        "fx_usd_mom_pct": -0.03,
+        "reer_mom_pct": 0.96,
+        "direction": "appreciating"
+      }
     }
   }
 }
